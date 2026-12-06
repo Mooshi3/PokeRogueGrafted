@@ -6,6 +6,7 @@ import type { EvolutionItem } from "#balance/pokemon-evolutions";
 import { allMoves } from "#data/data-lists";
 import { SpeciesFormChangeItemTrigger } from "#data/form-change-triggers";
 import { Gender, getGenderColor, getGenderSymbol } from "#data/gender";
+import { type GraftPiece, getGraftPieceComparison } from "#data/graft";
 import { Button } from "#enums/buttons";
 import { ChallengeType } from "#enums/challenge-type";
 import { Challenges } from "#enums/challenges";
@@ -136,6 +137,8 @@ export class PartyUiHandler extends MessageUiHandler {
   private tmMoveId: MoveId;
   /** GRAFTED: Whether every Pokemon can learn {@linkcode tmMoveId} (a grafted move rather than a TM) */
   private tmAlwaysCompatible = false;
+  /** GRAFTED: the piece whose target is being picked; each slot shows what it would replace */
+  private graftPiece: GraftPiece | undefined;
   private modifierItemId: EvolutionItem | FormChangeItem | undefined;
   private showMovePp: boolean;
 
@@ -302,6 +305,7 @@ export class PartyUiHandler extends MessageUiHandler {
     this.modifierItemId = args.length > 7 ? (args[7] as EvolutionItem | FormChangeItem | undefined) : undefined;
     // GRAFTED: a grafted move can be taught to any Pokemon
     this.tmAlwaysCompatible = args.length > 8 && !!args[8];
+    this.graftPiece = args.length > 9 ? (args[9] as GraftPiece | undefined) : undefined;
 
     this.partyContainer.setVisible(true);
     if (this.isItemManageMode()) {
@@ -327,7 +331,10 @@ export class PartyUiHandler extends MessageUiHandler {
   private processSummaryOption(pokemon: Pokemon): boolean {
     const ui = this.getUi();
     ui.playSelect();
-    ui.setModeWithoutClear(UiMode.SUMMARY, pokemon).then(() => this.clearOptions());
+    // GRAFTED: the summary shows the piece next to the Pokemon's base stats
+    ui.setModeWithoutClear(UiMode.SUMMARY, pokemon, undefined, undefined, undefined, undefined, this.graftPiece).then(
+      () => this.clearOptions(),
+    );
     return true;
   }
 
@@ -1210,6 +1217,7 @@ export class PartyUiHandler extends MessageUiHandler {
         this.tmMoveId,
         this.modifierItemId,
         this.tmAlwaysCompatible,
+        this.graftPiece,
       );
       globalScene.add.existing(partySlot);
       this.partySlotsContainer.add(partySlot);
@@ -2016,6 +2024,7 @@ class PartySlot extends Phaser.GameObjects.Container {
     tmMoveId: MoveId,
     modifierItemId: EvolutionItem | FormChangeItem | undefined,
     tmAlwaysCompatible = false,
+    graftPiece?: GraftPiece,
   ) {
     const isBenched = slotIndex >= globalScene.currentBattle.getBattlerCount();
     const isDoubleBattle = globalScene.currentBattle.double;
@@ -2047,7 +2056,7 @@ class PartySlot extends Phaser.GameObjects.Container {
     this.pokemon = pokemon;
     this.iconAnimHandler = iconAnimHandler;
 
-    this.setup(partyUiMode, tmMoveId, modifierItemId, tmAlwaysCompatible);
+    this.setup(partyUiMode, tmMoveId, modifierItemId, tmAlwaysCompatible, graftPiece);
   }
 
   getPokemon(): PlayerPokemon {
@@ -2059,6 +2068,7 @@ class PartySlot extends Phaser.GameObjects.Container {
     tmMoveId: MoveId,
     modifierItemId: EvolutionItem | FormChangeItem | undefined,
     tmAlwaysCompatible = false,
+    graftPiece?: GraftPiece,
   ) {
     const isItemManageMode = partyUiMode === PartyUiMode.MODIFIER_TRANSFER || partyUiMode === PartyUiMode.DISCARD;
 
@@ -2303,6 +2313,26 @@ class PartySlot extends Phaser.GameObjects.Container {
         ),
       );
       this.slotDescriptionLabel.setVisible(true);
+    } else if (
+      graftPiece
+      && partyUiMode === PartyUiMode.MODIFIER
+      && getGraftPieceComparison(graftPiece, this.pokemon)
+    ) {
+      // GRAFTED: what the piece would replace on this Pokemon
+      this.slotHpLabel.setVisible(false);
+      this.slotHpBar.setVisible(false);
+      this.slotHpOverlay.setVisible(false);
+      this.slotHpText.setVisible(false);
+      this.slotDescriptionLabel.setText(getGraftPieceComparison(graftPiece, this.pokemon)!);
+      this.slotDescriptionLabel.setVisible(true);
+      // Two long type names or a long ability name don't fit: squeeze them into the slot
+      const maxWidth = this.slotBg.width - descriptionLabelPosition.x - 5;
+      if (this.slotDescriptionLabel.displayWidth > maxWidth) {
+        this.slotDescriptionLabel.setScale(
+          (this.slotDescriptionLabel.scaleX * maxWidth) / this.slotDescriptionLabel.displayWidth,
+          this.slotDescriptionLabel.scaleY,
+        );
+      }
     } else {
       this.slotDescriptionLabel.setVisible(false);
       this.slotHpLabel.setVisible(true);

@@ -51,6 +51,12 @@ Pieces are never stored. They're offered on the reward screen and whatever isn't
 - A grafted Wonder Guard gives 1 HP. That rule was already in PokéRogue.
 - No stat budget, no gates.
 
+**Comparing before grafting.** Once a piece is picked, each Pokémon on the party screen shows what the piece
+would replace: its ability, types or nature, or for a stat piece its base stat next to the piece's
+(`65 → 120`). The summary's Stats page has a third view after stats and IVs, **base stats** (grafted ones in
+green, with the total); opened from that party screen with a stat piece, it starts on that view with the
+piece next to the stat it would replace. Hovering the green graft icon in battle lists a Pokémon's grafts.
+
 ## Graft Ball
 
 - A sixth ball in the ball menu. Catch rate 1.5x (same as a Great Ball). **(open)**

@@ -1,4 +1,4 @@
-import { applyGraftPiece, canGraftPiece, type GraftPiece, getGraftPieces } from "#data/graft";
+import { applyGraftPiece, canGraftPiece, type GraftPiece, getGraftPieceComparison, getGraftPieces } from "#data/graft";
 import { AbilityId } from "#enums/ability-id";
 import { GraftKind } from "#enums/graft-kind";
 import { MoveId } from "#enums/move-id";
@@ -6,6 +6,7 @@ import { Nature } from "#enums/nature";
 import { PokemonType } from "#enums/pokemon-type";
 import { SpeciesId } from "#enums/species-id";
 import { Stat } from "#enums/stat";
+import { UiMode } from "#enums/ui-mode";
 import { PokemonData } from "#system/pokemon-data";
 import { GameManager } from "#test/framework/game-manager";
 import Phaser from "phaser";
@@ -164,5 +165,38 @@ describe("Grafts - Pieces", () => {
     expect(data.customPokemonData.graftTypes).toEqual([null, PokemonType.STEEL]);
     expect(data.customPokemonData.graftStats[Stat.SPD]).toBe(150);
     expect(data.customPokemonData.hasGrafts()).toBe(true);
+  });
+  it("should say what a piece would replace on a Pokemon", async () => {
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const bulbasaur = game.field.getPlayerPokemon();
+
+    // Bulbasaur: Grass/Poison, 45 base Speed, and a Modest nature from the override
+    expect(getGraftPieceComparison({ kind: GraftKind.STAT, value: 120, stat: Stat.SPD }, bulbasaur)).toBe("45 → 120");
+    expect(getGraftPieceComparison({ kind: GraftKind.TYPE, value: PokemonType.STEEL }, bulbasaur)).toBe("Grass/Poison");
+    expect(getGraftPieceComparison({ kind: GraftKind.NATURE, value: Nature.JOLLY }, bulbasaur)).toBe("Modest");
+    expect(getGraftPieceComparison({ kind: GraftKind.ABILITY, value: AbilityId.INTIMIDATE }, bulbasaur)).toBe(
+      bulbasaur.getAbility(true).name,
+    );
+    expect(getGraftPieceComparison({ kind: GraftKind.MOVE, value: MoveId.SURF }, bulbasaur)).toBeNull();
+
+    // A stat that is already grafted is compared from its grafted value, and held items don't count
+    applyGraftPiece({ kind: GraftKind.STAT, value: 100, stat: Stat.SPD }, bulbasaur);
+    expect(getGraftPieceComparison({ kind: GraftKind.STAT, value: 120, stat: Stat.SPD }, bulbasaur)).toBe("100 → 120");
+  });
+
+  it("should open the summary on the stats page for a stat piece", async () => {
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const bulbasaur = game.field.getPlayerPokemon();
+    const piece: GraftPiece = { kind: GraftKind.STAT, value: 120, stat: Stat.SPD };
+
+    await game.scene.ui.setMode(UiMode.SUMMARY, bulbasaur, undefined, undefined, undefined, undefined, piece);
+    expect(game.scene.ui.mode).toBe(UiMode.SUMMARY);
+    // Page 1 is the stats page, where the piece sits next to the base stat it would replace
+    expect(game.scene.ui.getHandler().getCursor()).toBe(1);
+
+    // Without a piece it opens on the profile page as usual
+    await game.scene.ui.setMode(UiMode.MESSAGE);
+    await game.scene.ui.setMode(UiMode.SUMMARY, bulbasaur);
+    expect(game.scene.ui.getHandler().getCursor()).toBe(0);
   });
 });

@@ -530,6 +530,12 @@ export class SelectModifierPhase extends BattlePhase {
         });
       },
       modifierType.selectFilter,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      modifierType.piece,
     );
   }
 
@@ -613,6 +619,7 @@ export class SelectModifierPhase extends BattlePhase {
       isPpRestoreModifier,
       modifierItemId,
       modifierType instanceof GraftMoveModifierType,
+      isGraftPieceModifierType(modifierType) ? modifierType.piece : undefined,
     );
   }
 

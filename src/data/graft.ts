@@ -292,6 +292,31 @@ export function getGraftTypeSlots(pokemon: Pokemon): [PokemonType, PokemonType |
 }
 
 /**
+ * What a piece would replace on a Pokemon, for its party slot while the piece's target is being picked.
+ * @param piece - The piece being grafted
+ * @param pokemon - The Pokemon that could take it
+ * @returns The Pokemon's ability, types or nature, or its base stat next to the piece's (`65 → 120`);
+ * `null` for a move piece
+ */
+export function getGraftPieceComparison(piece: GraftPiece, pokemon: Pokemon): string | null {
+  switch (piece.kind) {
+    case GraftKind.ABILITY:
+      return pokemon.getAbility(true).name;
+    case GraftKind.TYPE:
+      return getGraftTypeSlots(pokemon)
+        .filter(type => type !== null)
+        .map(type => getTypeName(type))
+        .join("/");
+    case GraftKind.NATURE:
+      return getNatureName(pokemon.getNature());
+    case GraftKind.STAT:
+      return `${pokemon.calculateBaseStats(true)[piece.stat!]} → ${piece.value}`;
+    default:
+      return null;
+  }
+}
+
+/**
  * List a Pokemon's grafted ability, types, nature and base stats, one per line.
  * Grafted moves aren't listed: once learned they are ordinary moves.
  */

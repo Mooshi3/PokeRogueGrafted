@@ -6,10 +6,12 @@ import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { getStarterValueFriendshipCap } from "#balance/starters";
 import { getLevelRelExp, getLevelTotalExp } from "#data/exp";
 import { getGenderColor, getGenderSymbol } from "#data/gender";
+import type { GraftPiece } from "#data/graft";
 import { getNatureName, getNatureStatMultiplier } from "#data/nature";
 import { getPokeballAtlasKey } from "#data/pokeball";
 import { getTypeRgb } from "#data/type";
 import { Button } from "#enums/buttons";
+import { GraftKind } from "#enums/graft-kind";
 import { MoveCategory } from "#enums/move-category";
 import { Nature } from "#enums/nature";
 import { PokemonType } from "#enums/pokemon-type";
@@ -25,6 +27,7 @@ import type { Variant } from "#sprites/variant";
 import { getVariantTint } from "#sprites/variant";
 import { achvs } from "#system/achv";
 import type { ConfirmModeConfig, OptionSelectItem } from "#types/ui-types";
+import { addSummaryTitleText } from "#ui/summary-title-text";
 import { addBBCodeTextObject, addTextObject, getBBCodeFrag, getTextColor, updateCandyCountTextStyle } from "#ui/text";
 import { UiHandler } from "#ui/ui-handler";
 import { argbFromRgba, rgbHexToRgba } from "#utils/color-utils";
@@ -109,6 +112,10 @@ export class SummaryUiHandler extends UiHandler {
   private friendshipOverlay: Phaser.GameObjects.Sprite;
   private permStatsContainer: Phaser.GameObjects.Container;
   private ivContainer: Phaser.GameObjects.Container;
+  /** GRAFTED: the third view of the stats page, after stats and IVs */
+  private baseStatsContainer: Phaser.GameObjects.Container;
+  /** GRAFTED: the piece whose target is being picked, if the summary was opened from there */
+  private graftPiece: GraftPiece | undefined;
   private statsContainer: Phaser.GameObjects.Container;
   private statsContainerItemTitle: Phaser.GameObjects.Image;
   private statsContainerStatsTitle: Phaser.GameObjects.Image;
@@ -334,6 +341,7 @@ export class SummaryUiHandler extends UiHandler {
       startPage?: Page,
       selectCallback?: (cursor: number) => void,
       player?: boolean,
+      graftPiece?: GraftPiece,
     ],
   ): boolean;
   show(
@@ -343,6 +351,7 @@ export class SummaryUiHandler extends UiHandler {
       move?: Move,
       moveSelectCallback?: (cursor: number) => void,
       player?: boolean,
+      graftPiece?: GraftPiece,
     ],
   ): boolean;
   show(
@@ -352,6 +361,7 @@ export class SummaryUiHandler extends UiHandler {
       startPage?: Page | Move,
       callback?: (cursor: number) => void,
       player?: boolean,
+      graftPiece?: GraftPiece,
     ],
   ): boolean {
     super.show(args);
@@ -362,10 +372,12 @@ export class SummaryUiHandler extends UiHandler {
      * args[2] : the start page (defaults to Page.PROFILE), or the move being selected
      * args[3] : contains the function executed when the user exits out of Summary UI
      * args[4] : optional boolean used to determine if the Pokemon is part of the player's party or not (defaults to true, necessary for PR #2921 to display all relevant information)
+     * args[5] : GRAFTED: the graft piece whose target is being picked, if any
      */
     this.pokemon = args[0] as PlayerPokemon;
     this.summaryUiMode = (args[1] as SummaryUiMode) ?? SummaryUiMode.DEFAULT;
     this.playerParty = args[4] ?? true;
+    this.graftPiece = args[5] as GraftPiece | undefined;
     globalScene.ui.bringToTop(this.summaryContainer);
 
     this.summaryContainer.setVisible(true);
@@ -505,7 +517,8 @@ export class SummaryUiHandler extends UiHandler {
 
     switch (this.summaryUiMode) {
       case SummaryUiMode.DEFAULT: {
-        const page = (args[2] as Page) ?? Page.PROFILE;
+        // GRAFTED: a stat piece is compared on the stats page
+        const page = (args[2] as Page) ?? (this.graftPiece?.kind === GraftKind.STAT ? Page.STATS : Page.PROFILE);
         this.hideMoveEffect(true);
         this.setCursor(page);
         this.selectCallback = args[3] ?? null;
@@ -707,9 +720,10 @@ export class SummaryUiHandler extends UiHandler {
         this.passiveContainer.descriptionText?.setVisible(!this.passiveContainer.descriptionText.visible);
         this.passiveContainer.labelImage.setVisible(!this.passiveContainer.labelImage.visible);
       } else if (this.cursor === Page.STATS) {
-        //Show IVs
-        this.permStatsContainer.setVisible(!this.permStatsContainer.visible);
-        this.ivContainer.setVisible(!this.ivContainer.visible);
+        // Cycle through stats, IVs and (GRAFTED) base stats
+        const views = [this.permStatsContainer, this.ivContainer, this.baseStatsContainer];
+        const next = (views.findIndex(view => view.visible) + 1) % views.length;
+        views.forEach((view, v) => view.setVisible(v === next));
       }
     } else if (button === Button.CANCEL) {
       if (this.summaryUiMode === SummaryUiMode.LEARN_MOVE) {
@@ -1133,6 +1147,11 @@ export class SummaryUiHandler extends UiHandler {
         this.statsContainer.add(this.permStatsContainer);
         this.ivContainer = globalScene.add.container(27, 64);
         this.statsContainer.add(this.ivContainer);
+        this.baseStatsContainer = globalScene.add.container(27, 64);
+        this.statsContainer.add(this.baseStatsContainer);
+        const baseStats = this.pokemon?.calculateBaseStats(true) ?? [];
+        const graftStats = this.pokemon?.customPokemonData.graftStats ?? [];
+        const statPiece = this.graftPiece?.kind === GraftKind.STAT ? this.graftPiece : undefined;
         this.statsContainer.setVisible(true);
 
         this.statsContainerItemTitle = globalScene.add.image(7, 4, getLocalizedSpriteKey("summary_stats_item_title")); // Pixel text 'ITEM'
@@ -1201,8 +1220,44 @@ export class SummaryUiHandler extends UiHandler {
           const ivValue = addTextObject(93 + 93 * colIndex, 16 * rowIndex, ivText, TextStyle.WINDOW_ALT);
           ivValue.setOrigin(1, 0);
           this.ivContainer.add(ivValue);
+
+          // GRAFTED: base stats, grafted ones in green; a stat piece is shown next to the base stat it would replace
+          const baseLabel = addTextObject(
+            116 * colIndex + (colIndex === 1 ? 5 : 0),
+            16 * rowIndex,
+            statName,
+            TextStyle.SUMMARY_STATS,
+          ).setOrigin(0.5, 0);
+          const baseValue = addTextObject(
+            93 + 93 * colIndex,
+            16 * rowIndex,
+            statPiece?.stat === stat ? `${baseStats[stat]}→${statPiece.value}` : `${baseStats[stat]}`,
+            (graftStats[stat] ?? -1) >= 0 ? TextStyle.SUMMARY_GREEN : TextStyle.WINDOW_ALT,
+          ).setOrigin(1, 0);
+          // The right column's value box is narrow: squeeze "100→120" into it
+          const maxWidth = colIndex === 1 ? 37 : 66;
+          if (baseValue.displayWidth > maxWidth) {
+            baseValue.setScale((baseValue.scaleX * maxWidth) / baseValue.displayWidth, baseValue.scaleY);
+          }
+          this.baseStatsContainer.add([baseLabel, baseValue]);
         });
+        // Says which view this is, next to the 'STATS' title and in its font, with the base stat total at the right
+        const titleY = this.statsContainerStatsTitle.y - this.baseStatsContainer.y;
+        const baseTitle = addSummaryTitleText(
+          this.statsContainerStatsTitle.x + this.statsContainerStatsTitle.displayWidth + 3 - this.baseStatsContainer.x,
+          titleY,
+          i18next.t("graft:baseStats"),
+        ).setOrigin(0, 0.5);
+        const baseTotal = addSummaryTitleText(
+          186,
+          titleY,
+          i18next.t("graft:baseStatTotal", { total: baseStats.reduce((total, value) => total + value, 0) }),
+        ).setOrigin(1, 0.5);
+        this.baseStatsContainer.add([baseTitle, baseTotal]);
         this.ivContainer.setVisible(false);
+        // A stat piece opens the page on the base stats
+        this.permStatsContainer.setVisible(!statPiece);
+        this.baseStatsContainer.setVisible(!!statPiece);
 
         const itemModifiers = (
           globalScene.findModifiers(

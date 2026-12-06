@@ -44,4 +44,7 @@ export const graftLocaleEn = {
   typeSlotQuestion: "Replace which type?",
   typeSlotAdd: "Add as second type",
   grafts: "Grafts",
+  // Drawn in the summary titles' pixel font: capitals among ABELOST, digits and spaces only
+  baseStats: "BASE",
+  baseStatTotal: "TOTAL {{total}}",
 } as const;
