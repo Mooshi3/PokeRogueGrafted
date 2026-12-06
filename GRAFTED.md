@@ -12,14 +12,24 @@ git clone -b grafted --recurse-submodules --shallow-submodules https://github.co
 cd PokeRogueGrafted
 npm install -g pnpm@10.34.5
 pnpm install --frozen-lockfile
-pnpm start:dev
+node desktop/build.mjs
 ```
 
-Then open http://localhost:8000. It takes about 3 GB of disk (the game's art and music). It runs offline with
-no account; saves stay in that browser. Start it again later with `pnpm start:dev` from the same folder.
+That makes `desktop/PokeRogueGrafted/PokeRogueGrafted.exe` (on Linux the same file without `.exe`). Double-click
+it to play: no server, no browser, no account. F11 is fullscreen.
+
+- The folder holds the whole game, so it can be moved anywhere or given a shortcut.
+- Saves are kept in `%APPDATA%\PokeRogueGrafted` (Linux: `~/.config/PokeRogueGrafted`), not in that folder, so
+  rebuilding or moving it keeps them.
+- After pulling an update, close the game and run `node desktop/build.mjs` again.
+- Everything takes about 5 GB of disk (the game's art and music, twice: the source and the built app).
 
 The packages are the ones upstream PokéRogue pins; this fork adds none. `--frozen-lockfile` installs exactly
-those versions and nothing newer.
+those versions and nothing newer. The app window is the official Electron runtime, downloaded by the build
+script and checked against a fixed SHA-256.
+
+To play in a browser instead, run `pnpm start:dev` and open http://localhost:8000. Browser saves and app saves
+are separate.
 
 ## Pieces
 
@@ -121,5 +131,7 @@ Graft Bag, Patch/Splice Balls, the Ungrafter, stat budget and badge gates, the s
   many pieces for that, so they fill the shop rows.
 - Text is English only and bundled in the code (`src/data/graft-locale.ts`), because the game's text lives
   in a separate repository this fork doesn't change.
+- The desktop app (`desktop/`) is PokéRogue's own offline build (`pnpm build:app`) inside an Electron window
+  that reads the game's files from disk through its own `game://` address. Windows and Linux; no macOS build.
 - The Graft Ball and Graft Splicer sprites are green recolors of the Poké Ball and DNA Splicers, made when
   the game loads. No new art files.
