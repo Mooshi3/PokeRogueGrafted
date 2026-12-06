@@ -6,6 +6,10 @@ const { pathToFileURL } = require("node:url");
 
 const GAME_DIR = path.join(__dirname, "game");
 const GAME_URL = "game://app/index.html";
+// Sets the game's language to English, then opens the game
+const DEFAULT_LANGUAGE_PATH = "/desktop-default-language";
+const DEFAULT_LANGUAGE_PAGE =
+  '<!doctype html><script>localStorage.setItem("prLang", "en");location.replace("index.html")</script>';
 
 // The game loads its files with fetch and ES modules, which need a standard, secure origin (file:// isn't one).
 protocol.registerSchemesAsPrivileged([
@@ -21,7 +25,11 @@ app.commandLine.appendSwitch("hide-scrollbars");
 function serveGameFile(request) {
   let file;
   try {
-    file = path.join(GAME_DIR, decodeURIComponent(new URL(request.url).pathname));
+    const { pathname } = new URL(request.url);
+    if (pathname === DEFAULT_LANGUAGE_PATH) {
+      return new Response(DEFAULT_LANGUAGE_PAGE, { headers: { "content-type": "text/html" } });
+    }
+    file = path.join(GAME_DIR, decodeURIComponent(pathname));
   } catch {
     return new Response(null, { status: 400 });
   }
@@ -32,6 +40,25 @@ function serveGameFile(request) {
     return new Response(null, { status: 404 });
   }
   return net.fetch(pathToFileURL(file).toString());
+}
+
+/**
+ * Left alone, the game takes its language from the system's language list the first time it runs, which can
+ * be a language the player doesn't read. The graft text only exists in English, so the app's first run sets
+ * English instead (once: after that the language is whatever the player picks in the game's settings).
+ */
+function getStartUrl() {
+  const marker = path.join(app.getPath("userData"), "default-language-set");
+  if (fs.existsSync(marker)) {
+    return GAME_URL;
+  }
+  try {
+    fs.mkdirSync(path.dirname(marker), { recursive: true });
+    fs.writeFileSync(marker, "");
+  } catch {
+    return GAME_URL;
+  }
+  return `game://app${DEFAULT_LANGUAGE_PATH}`;
 }
 
 function createWindow() {
@@ -69,7 +96,7 @@ function createWindow() {
   });
   // Saves live in this window's local storage: write them to disk before the window goes away.
   win.on("close", () => win.webContents.session.flushStorageData());
-  win.loadURL(GAME_URL);
+  win.loadURL(getStartUrl());
   return win;
 }
 

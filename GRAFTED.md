@@ -22,6 +22,8 @@ it to play: no server, no browser, no account. F11 is fullscreen.
 - Saves are kept in `%APPDATA%\PokeRogueGrafted` (Linux: `~/.config/PokeRogueGrafted`), not in that folder, so
   rebuilding or moving it keeps them.
 - After pulling an update, close the game and run `node desktop/build.mjs` again.
+- The app starts in English whatever the system's languages are (the graft text only exists in English).
+  Another language can be picked in the game's settings.
 - Everything takes about 5 GB of disk (the game's art and music, twice: the source and the built app).
 
 The packages are the ones upstream PokéRogue pins; this fork adds none. `--frozen-lockfile` installs exactly
