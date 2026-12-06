@@ -323,7 +323,8 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
         2.5,
       )
       .setVisible(pokemon.customPokemonData.hasGrafts())
-      .on("pointerover", () => globalScene.ui.showTooltip(i18next.t("graft:grafts"), getGraftSummary(pokemon)))
+      // Drawn over the menus: the list is long enough to reach the command window
+      .on("pointerover", () => globalScene.ui.showTooltip(i18next.t("graft:grafts"), getGraftSummary(pokemon), true))
       .on("pointerout", () => globalScene.ui.hideTooltip());
   }
 
