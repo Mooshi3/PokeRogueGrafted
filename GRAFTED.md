@@ -10,13 +10,16 @@ Needs [Node.js](https://nodejs.org) 24.9 or newer and Git. In a terminal:
 ```
 git clone -b grafted --recurse-submodules --shallow-submodules https://github.com/Mooshi3/PokeRogueGrafted
 cd PokeRogueGrafted
-npm install -g pnpm
-pnpm install
+npm install -g pnpm@10.34.5
+pnpm install --frozen-lockfile
 pnpm start:dev
 ```
 
 Then open http://localhost:8000. It takes about 3 GB of disk (the game's art and music). It runs offline with
 no account; saves stay in that browser. Start it again later with `pnpm start:dev` from the same folder.
+
+The packages are the ones upstream PokéRogue pins; this fork adds none. `--frozen-lockfile` installs exactly
+those versions and nothing newer.
 
 ## Pieces
 
