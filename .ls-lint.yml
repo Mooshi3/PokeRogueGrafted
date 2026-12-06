@@ -35,5 +35,6 @@ ignore:
    - dist
    - .devcontainer
    - "LICENSES"
-   - .idea   - desktop/PokeRogueGrafted
+   - .idea
+   - desktop/PokeRogueGrafted
    - desktop/.cache
