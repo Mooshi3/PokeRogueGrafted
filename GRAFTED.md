@@ -86,20 +86,25 @@ Pieces are never stored. They're offered on the reward screen and whatever isn't
 A Pokémon with a type graft has its sprite recolored (battle, summary, evolution and form-change screens;
 not party icons, and not fusions, which keep PokéRogue's fusion colors).
 
-- The recolor is worked out on the normal palette with the Grafted Emerald algorithm (`recolor_v3`), checked
-  against 400 reference cases from the Emerald code. It uses Emerald's type colors, not PokéRogue's badge colors.
+- Colors are grouped into up to three families (plus grays and big whites), and each of the species' types is
+  matched to the family that looks most like it. Only the grafted type's part is repainted, in Emerald's type
+  colors (not PokéRogue's badge colors), keeping each color's brightness.
+- **A kept type is never repainted.** Magikarp stays red when it gets a second type.
+- **A type with no colors of its own** (the second type of a single-type Pokémon) goes on a smaller part that
+  has its own color, if that part covers about 2% of the sprite and the change shows: Gyarados's belly,
+  Machop's crest and feet, Meowth's tail tip. Otherwise it takes the body's shading (Pikachu, Charmander,
+  Psyduck, Mightyena).
 - **Shinies:** wherever the graft changes nothing, a shiny keeps its own colors. Where it does, the new color
   goes through the same change that shiny made to the colors it replaces: its hue turns as far, and it gets
-  as much brighter, darker and more or less vivid. A part that is gray on the normal sprite has no hue to
-  turn, so it takes on the tint the shiny gave the gray. Each shiny tier therefore looks different, with no
-  per-tier color tables. Tier 1 shinies and redrawn tier 2/3 shinies are separate sprites, so their colors
-  are matched to the normal sprite pixel by pixel.
+  as much brighter, darker and more or less vivid (capped, so it doesn't go neon). A part that is gray on the
+  normal sprite has no hue to turn, so it takes on the tint the shiny gave the gray. Each shiny tier therefore
+  looks different, with no per-tier color tables. Tier 1 shinies and redrawn tier 2/3 shinies are separate
+  sprites, so their colors are matched to the normal sprite pixel by pixel.
 - It is drawn through the color swap fusions use, which runs after the shiny swap and holds 32 colors.
-- **(open)** Emerald's rule gives a type with no colors of its own the body's shading (Pikachu's shadows turn
-  blue). The alternative is to put it on small parts with their own color (cheeks, eyes, claws); the code has
-  the option (`secondMin`) but it isn't on. Review sheets: `sheet1.png`, `sheet2.png`, `ab1.png`.
-- **(open)** Emerald also repaints a kept type whose colors don't look like it (Magikarp turns blue when it
-  gets any second type). Carried over as is for now.
+- The Emerald algorithm (`recolor_v3`) is still in the code as `EMERALD_RULES`, checked against 400 reference
+  cases from the Emerald repo; the game uses `GRAFT_RULES` (`src/sprites/graft-recolor.ts`).
+- Weak spots: a graft close to the color already there barely shows (Electric on Meowth, Grass on Magikarp);
+  a shiny's hue turn can land on the species' normal color (shiny Gyarados with Electric comes out blue).
 
 ## Not carried over from Grafted Emerald
 

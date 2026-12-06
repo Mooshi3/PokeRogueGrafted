@@ -62,10 +62,63 @@ const SAT_THRESHOLD = 3;
 const OUTLINE_EDGE = 5;
 /** Of 1536: two hue groups this far apart are separate color groups */
 const HUE_SPLIT = 96;
+/**
+ * Of 1536: three hue groups must be this far apart to count as three families.
+ * Wider than {@linkcode HUE_SPLIT}, or one color's highlights and shadows pass for two families.
+ */
+const HUE_SPLIT_THREE = 256;
 /** Of 16: a group must cover this share of the pixels to stand for a type */
 const MIN_OWNER = 2;
-/** Of 256: a second group must cover this share of the main group's pixels to take a type, in Grafted Emerald */
-const SECOND_MIN_EMERALD = 32;
+/** The choices that differ between Grafted Emerald's recolor and this game's */
+export interface RecolorRules {
+  /**
+   * How big another color group must be to stand for a type that has no colors of its own:
+   * a share of the main group's pixels (of 256), and a share of all the sprite's pixels (of 1000).
+   * Below either, that type takes the main group's shadows or highlights instead.
+   */
+  secondMinOfMain: number;
+  secondMinOfSprite: number;
+  /** How many hue families a sprite's colors can be sorted into (a body, a shell and a crest are three) */
+  maxHueGroups: 2 | 3;
+  /** Whether a type that wasn't grafted is repainted too when its colors don't look like it */
+  repaintKept: boolean;
+  /** Whether a group is passed over when repainting it in the grafted type's color would hardly show */
+  skipLookalike: boolean;
+}
+
+/**
+ * Grafted Emerald's rules, made for 15-color palettes:
+ * small parts rarely have a color of their own there, so a type without colors mostly takes the body's shading,
+ * and both types are made to show even if that means repainting the one that wasn't grafted.
+ */
+export const EMERALD_RULES: RecolorRules = {
+  secondMinOfMain: 32,
+  secondMinOfSprite: 0,
+  maxHueGroups: 2,
+  repaintKept: true,
+  skipLookalike: false,
+};
+
+/**
+ * This game's rules: only the grafted type's part changes, and a type without colors of its own
+ * goes on a small part with its own color (cheeks, eyes, claws) when there is one big enough to notice.
+ */
+export const GRAFT_RULES: RecolorRules = {
+  secondMinOfMain: 0,
+  secondMinOfSprite: 22,
+  maxHueGroups: 3,
+  repaintKept: false,
+  skipLookalike: true,
+};
+
+/**
+ * How far repainting must move a group's average hue and saturation for the change to show:
+ * a lot on a small part (red eyes turning orange doesn't show), less on a big one (a tan belly turning salmon does).
+ */
+const SHOW_DIST_SMALL = 150;
+const SHOW_DIST_BIG = 25;
+/** Of 16: a group covering this share of the sprite's pixels is a big one */
+const SHOW_BIG = 2;
 /** Of 16: the share of the main group's pixels (its shadows) a type without a group takes */
 const SPLIT = 6;
 /** A main group darker than this gives its highlights instead (dark shadows can't show a color) */
@@ -85,9 +138,9 @@ const NEUTRAL_MIN_LUM = 15;
 
 /** How far a shiny may fade or boost the saturation of a grafted color, so that it still reads as a color */
 const SHINY_SAT_MIN = 0.35;
-const SHINY_SAT_MAX = 1.2;
+const SHINY_SAT_MAX = 1;
 /** The most vivid a grafted color gets on a shiny; a turned hue at full strength glares */
-const SHINY_SAT_CAP = 0.85;
+const SHINY_SAT_CAP = 0.68;
 /** A part of the sprite whose normal colors are duller than this has no hue for a shiny to turn */
 const SHINY_GRAY_SAT = 0.15;
 
@@ -159,11 +212,79 @@ function sum(indices: readonly number[], values: readonly number[]): number {
 }
 
 /**
+ * Sort a sprite's hued colors into three hue families with a weighted 3-means,
+ * for sprites whose colors really do fall into three (a green bulb on a teal body with a red mouth).
+ * @returns The three groups, biggest first, or `null` if the colors only make one or two families
+ */
+function threeHueGroups(
+  colored: readonly [hue: number, index: number][],
+  counts: readonly number[],
+): number[][] | null {
+  if (colored.length < 3) {
+    return null;
+  }
+  // Start from the two hues furthest apart, and the one furthest from both
+  let centers = [colored[0][0], colored[0][0]];
+  let furthest = -1;
+  for (const [ha] of colored) {
+    for (const [hb] of colored) {
+      if (hdist(ha, hb) > furthest) {
+        furthest = hdist(ha, hb);
+        centers = [ha, hb];
+      }
+    }
+  }
+  let third = -1;
+  for (const [h] of colored) {
+    const d = Math.min(hdist(h, centers[0]), hdist(h, centers[1]));
+    if (d > third) {
+      third = d;
+      centers[2] = h;
+    }
+  }
+  if (third < HUE_SPLIT_THREE) {
+    return null;
+  }
+
+  let clusters: (typeof colored)[] = [];
+  for (let pass = 0; pass < 4; pass++) {
+    clusters = centers.map(() => []);
+    for (const entry of colored) {
+      let nearest = 0;
+      for (let c = 1; c < centers.length; c++) {
+        if (hdist(entry[0], centers[c]) < hdist(entry[0], centers[nearest])) {
+          nearest = c;
+        }
+      }
+      (clusters[nearest] as [number, number][]).push(entry as [number, number]);
+    }
+    if (clusters.some(cluster => cluster.length === 0)) {
+      return null;
+    }
+    centers = clusters.map(cluster => hmean(cluster.map(([h, i]) => [h, counts[i]])));
+  }
+  // Three families only if they all stand apart
+  for (let a = 0; a < 3; a++) {
+    for (let b = a + 1; b < 3; b++) {
+      if (hdist(centers[a], centers[b]) < HUE_SPLIT_THREE) {
+        return null;
+      }
+    }
+  }
+  return clusters.map(cluster => cluster.map(([, i]) => i)).sort((a, b) => sum(b, counts) - sum(a, counts));
+}
+
+/**
  * Sort a sprite's colors into groups, biggest hue group first:
  * up to 2 hue groups, the grays, then the whites if they're a body color.
  * @returns The groups, as lists of palette indices, and the index of the whites' group or `-1`
  */
-function groupsOf(pal: readonly Rgb[], counts: readonly number[], edges: readonly number[]): [number[][], number] {
+function groupsOf(
+  pal: readonly Rgb[],
+  counts: readonly number[],
+  edges: readonly number[],
+  maxHueGroups: 2 | 3 = 2,
+): [number[][], number] {
   const colored: [hue: number, index: number][] = [];
   const grays: number[] = [];
   const whites: number[] = [];
@@ -188,7 +309,10 @@ function groupsOf(pal: readonly Rgb[], counts: readonly number[], edges: readonl
   }
 
   const out: number[][] = [];
-  if (colored.length > 0) {
+  const threeGroups = maxHueGroups === 3 ? threeHueGroups(colored, counts) : null;
+  if (threeGroups) {
+    out.push(...threeGroups);
+  } else if (colored.length > 0) {
     // Start from the two hues furthest apart, then settle with a weighted 2-means
     let ca = colored[0][0];
     let cb = colored[0][0];
@@ -283,6 +407,17 @@ function split(pal: readonly Rgb[], group: readonly number[], counts: readonly n
   return [sorted.filter(i => !part.includes(i)), part];
 }
 
+/** Whether repainting a group in a type color would change its colors enough to notice. */
+function shows(pal: readonly Rgb[], counts: readonly number[], group: readonly number[], t: Rgb): boolean {
+  const repainted = pal.map(c => c.slice() as Rgb);
+  paint(pal, repainted, group, t);
+  const pixels = Math.max(1, sum(group, counts));
+  const average = (colors: readonly Rgb[]): Rgb =>
+    [0, 1, 2].map(c => Math.round(group.reduce((total, i) => total + colors[i][c] * counts[i], 0) / pixels)) as Rgb;
+  const isBig = pixels * 16 >= counts.reduce((a, b) => a + b, 0) * SHOW_BIG;
+  return dist(average(pal), average(repainted)) >= (isBig ? SHOW_DIST_BIG : SHOW_DIST_SMALL);
+}
+
 function isNeutral(t: Rgb): boolean {
   const [a, b] = chroma(t);
   return a * a + b * b <= NEUTRAL_CHROMA && lum5(t) >= NEUTRAL_MIN_LUM;
@@ -306,9 +441,7 @@ function recognizable(pal: readonly Rgb[], group: readonly number[], t: Rgb): bo
  * @param speciesTypes - The species' own type in each slot (the same type twice for a single-type species)
  * @param effectiveTypes - The type the Pokemon has in each slot after its grafts
  * @param painted - If given, the regions that get repainted are added to it, as lists of palette indices
- * @param secondMin - Of 256: the share of the main color group's pixels another group must cover to stand for a type
- *   that has no colors of its own. Below it, that type takes the main group's shadows or highlights instead.
- *   Defaults to Grafted Emerald's value.
+ * @param rules - The rules to follow; Grafted Emerald's by default
  * @returns The repainted palette, in 5-bit channels
  */
 export function recolorTypes(
@@ -318,7 +451,7 @@ export function recolorTypes(
   speciesTypes: readonly [PokemonType, PokemonType],
   effectiveTypes: readonly [PokemonType, PokemonType],
   painted?: number[][],
-  secondMin = SECOND_MIN_EMERALD,
+  rules: RecolorRules = EMERALD_RULES,
 ): Rgb[] {
   const out = pal.map(c => c.slice() as Rgb);
   const species = speciesTypes.slice();
@@ -329,7 +462,7 @@ export function recolorTypes(
   }
   const col = (t: PokemonType): Rgb => TYPE_COLORS[t] ?? TYPE_COLORS[PokemonType.NORMAL]!;
 
-  const [groups, white] = groupsOf(pal, counts, edges);
+  const [groups, white] = groupsOf(pal, counts, edges, rules.maxHueGroups);
   if (groups.length === 0) {
     return out;
   }
@@ -366,16 +499,29 @@ export function recolorTypes(
     const others = groups
       .map((_, j) => j)
       .filter(j => j !== owner[0] && (j !== white || isNeutral(col(eff[1]))))
+      .filter(j => !(rules.skipLookalike && changed[1] && !shows(pal, counts, groups[j], col(eff[1]))))
       .sort((a, b) => weights[b] - weights[a]);
-    if (others.length > 0 && weights[others[0]] * 256 >= weights[owner[0]] * secondMin) {
+    if (
+      others.length > 0
+      && weights[others[0]] * 256 >= weights[owner[0]] * rules.secondMinOfMain
+      && weights[others[0]] * 1000 >= counts.reduce((a, b) => a + b, 0) * rules.secondMinOfSprite
+    ) {
       regions[1] = groups[others[0]];
     }
   }
 
   if (eff[0] === eff[1]) {
-    // One type in both slots: all of it
-    for (const group of groups) {
-      paint(pal, out, group, col(eff[0]), painted);
+    if (rules.repaintKept || (changed[0] && changed[1])) {
+      // One type in both slots: all of it
+      for (const group of groups) {
+        paint(pal, out, group, col(eff[0]), painted);
+      }
+    } else {
+      // The Pokemon lost one of its two types: only that type's part takes the other one's color
+      const lost = regions[changed[0] ? 0 : 1];
+      if (lost) {
+        paint(pal, out, lost, col(eff[0]), painted);
+      }
     }
     return out;
   }
@@ -385,7 +531,9 @@ export function recolorTypes(
     // The shadows, unless they're too dark to show a color, or the highlights would leave the rest
     // looking like the kept type (a hued group only), or the kept type doesn't look right on the main group
     // and gets repainted anyway (then the highlights take the second type instead of clashing shading)
-    const bright = lum5(mean(pal, main)) < DARK_MON_LUM || (!changed[0] && !recognizable(pal, main, col(eff[0])));
+    const bright =
+      lum5(mean(pal, main)) < DARK_MON_LUM
+      || (rules.repaintKept && !changed[0] && !recognizable(pal, main, col(eff[0])));
     regions = split(pal, main, counts, bright);
     if (
       !bright
@@ -398,16 +546,18 @@ export function recolorTypes(
         regions = alt;
       }
     }
-    // The part is new either way: it shows the second type; the rest shows the first
-    paint(pal, out, regions[1]!, col(eff[1]), painted);
-    if (changed[0] || !recognizable(pal, regions[0]!, col(eff[0]))) {
+    // The part shows the second type; the rest shows the first
+    if (changed[1] || rules.repaintKept) {
+      paint(pal, out, regions[1]!, col(eff[1]), painted);
+    }
+    if (changed[0] || (rules.repaintKept && !recognizable(pal, regions[0]!, col(eff[0])))) {
       paint(pal, out, regions[0]!, col(eff[0]), painted);
     }
     return out;
   }
 
   for (let k = 0; k < 2; k++) {
-    if (changed[k] || !recognizable(pal, regions[k]!, col(eff[k]))) {
+    if (changed[k] || (rules.repaintKept && !recognizable(pal, regions[k]!, col(eff[k])))) {
       paint(pal, out, regions[k]!, col(eff[k]), painted);
     }
   }
@@ -553,7 +703,7 @@ export function computeGraftColors(
   colors: readonly SpriteColor[],
   speciesTypes: readonly [PokemonType, PokemonType],
   effectiveTypes: readonly [PokemonType, PokemonType],
-  secondMin?: number,
+  rules: RecolorRules = GRAFT_RULES,
 ): Rgb[] {
   const pal = colors.map(c => to5(c.base));
   const regions: number[][] = [];
@@ -564,7 +714,7 @@ export function computeGraftColors(
     speciesTypes,
     effectiveTypes,
     regions,
-    secondMin,
+    rules,
   );
 
   const drawn = colors.map(color => color.shown);
