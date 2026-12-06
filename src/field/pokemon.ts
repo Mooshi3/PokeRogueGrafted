@@ -140,6 +140,7 @@ import { applyMoveAttrs } from "#moves/apply-attrs";
 import type { HitsTagAttr, Move } from "#moves/move";
 import { getMoveTargets } from "#moves/move-utils";
 import { PokemonMove } from "#moves/pokemon-move";
+import { type GraftPalette, getGraftPalette, queueGraftSprites } from "#sprites/graft-palette";
 import { loadMoveAnimations } from "#sprites/pokemon-asset-loader";
 import type { Variant } from "#sprites/variant";
 import { populateVariantColors, variantColorCache, variantData } from "#sprites/variant";
@@ -814,6 +815,9 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
         loadPromises.push(populateVariantColors(this, true, ignoreOverride));
       }
     }
+
+    // GRAFTED: a grafted shiny's recolor is worked out from its normal sprite
+    queueGraftSprites(this);
 
     await Promise.allSettled(loadPromises);
 
@@ -5523,15 +5527,22 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
 
   updateFusionPalette(ignoreOverride?: boolean): void {
     if (!this.getFusionSpeciesForm(ignoreOverride)) {
+      // GRAFTED: without a fusion, the same color swap shows the Pokemon's type grafts instead
+      let graftPalette: GraftPalette | null = null;
+      try {
+        graftPalette = getGraftPalette(this, ignoreOverride);
+      } catch (err) {
+        console.warn("Could not recolor a grafted Pokemon:", err);
+      }
       [this.getSprite(), this.getTintSprite()]
         .filter(s => !!s)
         .forEach(s => {
           s.renderNodeData[globalScene.spriteSubmitter.name][
             `spriteColors${ignoreOverride && this.summonData.speciesForm ? "Base" : ""}`
-          ] = [];
+          ] = graftPalette?.spriteColors ?? [];
           s.renderNodeData[globalScene.spriteSubmitter.name][
             `fusionSpriteColors${ignoreOverride && this.summonData.speciesForm ? "Base" : ""}`
-          ] = [];
+          ] = graftPalette?.graftColors ?? [];
         });
       return;
     }

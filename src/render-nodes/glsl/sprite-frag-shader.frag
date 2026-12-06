@@ -179,6 +179,11 @@ void main() {
 			break;
 		if (texture.a > 0.0 && all(lessThan(abs(texture.rgb - spriteColors[i].rgb), vec3(0.5 / 255.0)))) {
 			vec3 fusionColor = vec3(fusionSpriteColors[i].rgb) / 255.0;
+			// GRAFTED: an alpha of 1 marks a color that replaces the original outright (a type graft's recolor)
+			if (fusionSpriteColors[i].a == 1) {
+				texture.rgb = fusionColor;
+				break;
+			}
 			vec3 bg = spriteColors[i].rgb;
 			float gray = (bg.r + bg.g + bg.b) / 3.0;
 			bg = vec3(gray);

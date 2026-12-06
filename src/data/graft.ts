@@ -10,6 +10,7 @@ import type { Nature } from "#enums/nature";
 import { PokemonType, type RegularPokemonType } from "#enums/pokemon-type";
 import { getShortenedStatKey, getStatKey, PERMANENT_STATS, type PermanentStat, Stat } from "#enums/stat";
 import type { Pokemon } from "#field/pokemon";
+import { refreshGraftPalette } from "#sprites/graft-palette";
 import { randSeedShuffle } from "#utils/common";
 import { getPokemonTypeLocaleKey } from "#utils/i18n";
 import i18next from "i18next";
@@ -246,6 +247,7 @@ export function applyGraftPiece(piece: GraftPiece, pokemon: Pokemon, typeSlot = 
       break;
     case GraftKind.TYPE:
       setGraftType(pokemon, piece.value as RegularPokemonType, typeSlot);
+      refreshGraftPalette(pokemon);
       break;
     case GraftKind.NATURE:
       pokemon.setCustomNature(piece.value);
