@@ -19,11 +19,13 @@ That makes `desktop/PokeRogueGrafted/PokeRogueGrafted.exe` (on Linux the same fi
 it to play: no server, no browser, no account. F11 is fullscreen.
 
 - That `desktop/PokeRogueGrafted` folder holds the whole game, so it can be moved anywhere or given a shortcut.
-- The cloned folder itself is different: on Windows, moving it breaks the installed packages. Delete its
-  `node_modules` folder and run `pnpm install --frozen-lockfile` again.
+- The cloned folder itself is different: on Windows, moving it breaks the installed packages. `update.bat`
+  repairs that (by hand: delete `node_modules` and run `pnpm install --frozen-lockfile` again).
 - Saves are kept in `%APPDATA%\PokeRogueGrafted` (Linux: `~/.config/PokeRogueGrafted`), not in that folder, so
   rebuilding or moving it keeps them.
-- After pulling an update, close the game and run `node desktop/build.mjs` again.
+- To update: close the game and double-click `update.bat` in the cloned folder. It pulls the latest version,
+  reinstalls the packages if they broke, and rebuilds the app. (By hand: `git pull`, then
+  `node desktop/build.mjs`.)
 - The app starts in English whatever the system's languages are (the graft text only exists in English).
   Another language can be picked in the game's settings.
 - Everything takes about 5 GB of disk (the game's art and music, twice: the source and the built app).
