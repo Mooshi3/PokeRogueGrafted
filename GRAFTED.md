@@ -10,12 +10,12 @@ Needs [Node.js](https://nodejs.org) 24.9 or newer and Git. In a terminal:
 ```
 git clone -b grafted --recurse-submodules --shallow-submodules https://github.com/Mooshi3/PokeRogueGrafted
 cd PokeRogueGrafted
-corepack enable
+npm install -g pnpm
 pnpm install
 pnpm start:dev
 ```
 
-Then open http://localhost:8000. The download is about 1.5 GB (the game's art and music). It runs offline with
+Then open http://localhost:8000. It takes about 3 GB of disk (the game's art and music). It runs offline with
 no account; saves stay in that browser. Start it again later with `pnpm start:dev` from the same folder.
 
 ## Pieces
