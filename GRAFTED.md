@@ -44,12 +44,14 @@ Pieces are never stored. They're offered on the reward screen and whatever isn't
 - A successful throw harvests the Pokémon instead of catching it: 3 random pieces are offered, pick 1.
   At most 2 of the 3 are stats. **(open)**
 - A harvest doesn't count as a catch (no Pokédex entry, no starter unlock).
-- A run starts with none. "3x Graft Ball" is a Great-tier reward, same weight as Great Balls. **(open)**
+- A run starts with none. "3x Graft Ball" is a Great-tier reward with the same weight as Great Balls:
+  measured at wave 25, it's on about 1 reward screen in 12. **(open)**
 - Bosses follow the normal ball rule (break their shields first).
 
 ## Graft Splicer
 
-- Ultra-tier reward, only offered with 2+ Pokémon in the party. **(open: weight 9, a bit under Ultra Balls)**
+- Ultra-tier reward, only offered with 2+ Pokémon in the party. Measured at wave 25, it's on about 1 reward
+  screen in 60, so around 3 a run. **(open)**
 - Breaks down one of your Pokémon. All its pieces go on the screen and one can be grafted onto the rest
   of the party. The Pokémon and its held items are lost.
 
@@ -61,15 +63,20 @@ Pieces are never stored. They're offered on the reward screen and whatever isn't
   other trainers' Pokémon a quarter. So a wave-150 trainer Pokémon has at least 3 grafts, a boss at least 7.
   Capped at 6 per Pokémon. **(open: all of these numbers)**
 - Each graft comes from a random Pokémon of the current biome and is never a downgrade:
-  - Stat (5 in 10): only a base stat higher than the one it has.
-  - Move (3 in 10): only an attack that does more for it than its weakest attack, which it replaces. Rated the
+  - Stat (5 in 11): only a base stat higher than the one it has.
+  - Move (3 in 11): only an attack that does more for it than its weakest attack, which it replaces. Rated the
     way PokéRogue rates moves for enemy movesets (expected power per turn), times STAB and the base stat it
     attacks with. No self-KO moves.
-  - Type (1 in 10): only a second type for a single-type Pokémon. Enemies never lose a type, so Gym Leaders
-    keep their specialty.
-  - Ability (1 in 10, one at most): abilities can't be ranked, so the rule is conservative. Only abilities
+  - Type (2 in 11, one at most): replaces the type it attacks with least, or becomes the second type of a
+    single-type Pokémon. Never replaces the specialty type of a type specialist's Pokémon.
+  - Ability (1 in 11, one at most): abilities can't be ranked, so the rule is conservative. Only abilities
     PokéRogue itself uses as passives (its own list of abilities worth having), and never on a boss or a boss
     trainer's team, so Ivy's Mega Rayquaza keeps Delta Stream. **(open)**
+- **Gym Leaders and the Elite Four** field one Pokémon from outside their specialty with the specialty type
+  grafted on, plus an attack of that type (a TM move allowed at its level) if it has none. It takes the slot
+  that has no set Pokémon (the Elite Four's sixth, a late Gym Leader's first); early Gym Leaders only have
+  set Pokémon, so it replaces their first one, never the ace. Brock at wave 20 leads with something like a
+  Rock-grafted Hitmontop, then Onix. **(open)**
 - The final boss (Classic and Daily) is never grafted. Mystery Encounter battles aren't either.
 - A grafted Pokémon shows a green splice icon next to its name in battle; hovering it lists the grafts.
   Its extra type shows on its type icons as usual. Catching it keeps its grafts, and harvesting it offers them.

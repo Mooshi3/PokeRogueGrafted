@@ -168,6 +168,11 @@ export class TrainerConfig {
   public speciesPools: TrainerTierPools;
   public speciesFilter: PokemonSpeciesFilter;
   public specialtyType: PokemonType;
+  /**
+   * GRAFTED: If set, one member of the party is a Pokemon from outside the specialty type (one this filter allows),
+   * with the specialty type grafted onto it.
+   */
+  public specialtyGraftFilter: PokemonSpeciesFilter | undefined;
   public hasVoucher = false;
   public trainerAI: TrainerAI;
 
@@ -690,6 +695,10 @@ export class TrainerConfig {
       this.setPartyMemberFunc(-(s + 1), getRandomPartyMemberFunc(coerceArray(speciesPool)));
     });
 
+    // GRAFTED: one party member comes from outside the specialty and has it grafted on
+    const baseFilter = this.speciesFilter;
+    this.specialtyGraftFilter = p => baseFilter(p) && !p.isOfType(specialtyType);
+
     // If specialty type is provided, set species filter and specialty type.
     this.setSpeciesFilter(p => p.isOfType(specialtyType));
     this.setSpecialtyType(specialtyType);
@@ -746,6 +755,11 @@ export class TrainerConfig {
     if (specialtyType == null) {
       this.setSpeciesFilter(p => p.baseTotal >= ELITE_FOUR_MINIMUM_BST);
     } else {
+      // GRAFTED: one party member comes from outside the specialty and has it grafted on
+      const baseFilter = this.speciesFilter;
+      this.specialtyGraftFilter = p =>
+        baseFilter(p) && !p.isOfType(specialtyType) && p.baseTotal >= ELITE_FOUR_MINIMUM_BST;
+
       this.setSpeciesFilter(p => p.isOfType(specialtyType) && p.baseTotal >= ELITE_FOUR_MINIMUM_BST);
       this.setSpecialtyType(specialtyType);
     }

@@ -2,6 +2,7 @@ import { globalScene } from "#app/global-scene";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { signatureSpecies } from "#balance/signature-species";
 import { EntryHazardTag } from "#data/arena-tag";
+import { applySpecialtyGraft } from "#data/enemy-grafts";
 import type { PokemonSpecies } from "#data/pokemon-species";
 import { ArenaTagSide } from "#enums/arena-tag-side";
 import { PartyMemberStrength } from "#enums/party-member-strength";
@@ -328,6 +329,17 @@ export class Trainer extends Phaser.GameObjects.Container {
       const template = this.getPartyTemplate();
       const strength: PartyMemberStrength = template.getStrength(index);
 
+      // GRAFTED: Gym Leaders and the Elite Four field one Pokemon from outside their specialty, grafted into it
+      if (index === this.getSpecialtyGraftSlot(template)) {
+        const species = this.genSpecialtyGraftSpecies(level, strength);
+        if (species) {
+          ret = globalScene.addEnemyPokemon(species, level, TrainerSlot.TRAINER);
+          applySpecialtyGraft(ret, this.config.specialtyType);
+          this.representedSpecies[species.speciesId] = speciesDataRegistry.getPrevolutionChain(species.speciesId);
+          return;
+        }
+      }
+
       if (!(this.config.trainerTypeDouble && this.isDouble() && !this.config.doubleOnly)) {
         if (Object.hasOwn(this.config.partyMemberFuncs, index)) {
           ret = this.config.partyMemberFuncs[index](level, strength, template.getEvoThresholdKind(index));
@@ -459,6 +471,50 @@ export class Trainer extends Phaser.GameObjects.Container {
     globalScene.executeWithSeedOffset(genMon, seedOffset);
 
     return ret;
+  }
+
+  /**
+   * GRAFTED: Get the party slot that holds this trainer's off-type, specialty-grafted Pokemon.
+   * It takes a slot that has no set Pokemon when there is one (the Elite Four's last slot, a late Gym Leader's first).
+   * Early Gym Leaders only have set Pokemon, so it takes the place of the first one, never of their ace.
+   * @returns The slot index, or `-1` if this trainer has no such Pokemon
+   */
+  private getSpecialtyGraftSlot(template: TrainerPartyTemplate): number {
+    if (!this.config.specialtyGraftFilter || this.isDouble() || template.size < 2) {
+      return -1;
+    }
+    const funcs = this.config.partyMemberFuncs;
+    for (let slot = 0; slot < template.size; slot++) {
+      if (!Object.hasOwn(funcs, slot) && !Object.hasOwn(funcs, slot - template.size)) {
+        return slot;
+      }
+    }
+    return Object.hasOwn(funcs, 0) ? -1 : 0;
+  }
+
+  /**
+   * GRAFTED: Roll the species of this trainer's off-type, specialty-grafted Pokemon.
+   * @returns A species without the trainer's specialty type, or `null` if none came up
+   */
+  private genSpecialtyGraftSpecies(level: number, strength: PartyMemberStrength): PokemonSpecies | null {
+    const { specialtyGraftFilter, speciesFilter, specialtyType } = this.config;
+    if (!specialtyGraftFilter) {
+      return null;
+    }
+    // Roll like any other party member, only from the other types
+    this.config.speciesFilter = specialtyGraftFilter;
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const species = this.genNewPartyMemberSpecies(level, strength);
+        // Some Pokemon only gain the specialty type by evolving
+        if (!species.isOfType(specialtyType)) {
+          return species;
+        }
+      }
+    } finally {
+      this.config.speciesFilter = speciesFilter;
+    }
+    return null;
   }
 
   genNewPartyMemberSpecies(level: number, strength: PartyMemberStrength, attempt?: number): PokemonSpecies {

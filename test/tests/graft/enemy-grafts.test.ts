@@ -6,8 +6,10 @@ import { GameModes } from "#enums/game-modes";
 import { GraftKind } from "#enums/graft-kind";
 import { MoveId } from "#enums/move-id";
 import { PokeballType } from "#enums/pokeball";
+import { PokemonType } from "#enums/pokemon-type";
 import { SpeciesId } from "#enums/species-id";
 import { PERMANENT_STATS } from "#enums/stat";
+import { TrainerType } from "#enums/trainer-type";
 import { GameManager } from "#test/framework/game-manager";
 import Phaser from "phaser";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -62,6 +64,37 @@ describe("Grafts - Enemies", () => {
       }
     }
     expect(enemy.hp).toBe(enemy.getMaxHp());
+  });
+
+  it("should give a Gym Leader one off-type Pokemon grafted into their specialty", async () => {
+    game.override.startingWave(20).battleType(BattleType.TRAINER).randomTrainer({ trainerType: TrainerType.BROCK });
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+
+    const party = game.scene.getEnemyParty();
+    const grafted = party.filter(p => !p.species.isOfType(PokemonType.ROCK));
+
+    // One Pokemon that isn't a Rock type by nature, but is one now, with a Rock attack
+    expect(grafted).toHaveLength(1);
+    expect(grafted[0].customPokemonData.graftTypes).toContain(PokemonType.ROCK);
+    expect(grafted[0].isOfType(PokemonType.ROCK)).toBe(true);
+    expect(grafted[0].getMoveset().some(m => m.getMove().type === PokemonType.ROCK && m.getMove().power > 0)).toBe(
+      true,
+    );
+    // His signature Pokemon are still there
+    expect(party.map(p => p.species.speciesId)).toContain(SpeciesId.ONIX);
+  });
+
+  it("should never graft over a specialist's type, and graft one type at most", async () => {
+    game.override.startingWave(150).battleType(BattleType.TRAINER).randomTrainer({ trainerType: TrainerType.BROCK });
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+
+    for (const enemy of game.scene.getEnemyParty()) {
+      // Brock's Onix evolves into Steelix, which isn't a Rock type to begin with
+      if (enemy.species.isOfType(PokemonType.ROCK) || enemy.customPokemonData.graftTypes.includes(PokemonType.ROCK)) {
+        expect(enemy.isOfType(PokemonType.ROCK)).toBe(true);
+      }
+      expect(enemy.customPokemonData.graftTypes.filter(type => type != null).length).toBeLessThanOrEqual(1);
+    }
   });
 
   it("should not graft the final boss", async () => {

@@ -1,5 +1,7 @@
 import { globalScene } from "#app/global-scene";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
+import { GREAT_TIER_TM_LEVEL_REQUIREMENT, ULTRA_TIER_TM_LEVEL_REQUIREMENT } from "#balance/moveset-generation";
+import { tmPoolTiers } from "#balance/tm-pool-tiers";
 import { isDailyFinalBoss } from "#data/daily-seed-utils";
 import { allAbilities, allMoves } from "#data/data-lists";
 import { applyGraftPiece, canGraftPiece, type GraftPiece, getGraftTypeSlots } from "#data/graft";
@@ -7,7 +9,10 @@ import type { PokemonSpecies } from "#data/pokemon-species";
 import { AbilityId } from "#enums/ability-id";
 import { BattleType } from "#enums/battle-type";
 import { GraftKind } from "#enums/graft-kind";
+import { ModifierTier } from "#enums/modifier-tier";
 import { MoveCategory } from "#enums/move-category";
+import type { MoveId } from "#enums/move-id";
+import type { PokemonType, RegularPokemonType } from "#enums/pokemon-type";
 import { PERMANENT_STATS, Stat } from "#enums/stat";
 import type { EnemyPokemon } from "#field/pokemon";
 import type { Move } from "#moves/move";
@@ -53,8 +58,8 @@ function isPassiveAbility(abilityId: AbilityId): boolean {
 const ENEMY_GRAFT_WEIGHTS = [
   [GraftKind.STAT, 5],
   [GraftKind.MOVE, 3],
+  [GraftKind.TYPE, 2],
   [GraftKind.ABILITY, 1],
-  [GraftKind.TYPE, 1],
 ] as const;
 
 /**
@@ -63,7 +68,8 @@ const ENEMY_GRAFT_WEIGHTS = [
  * The count is rolled like enemy held items: one chance per 10 waves, with bosses guaranteed half of them
  * and trainers' Pokemon a quarter. Each graft takes a trait from a Pokemon found in the current biome,
  * and never one that makes the enemy worse: a higher base stat, an attack that beats its weakest one,
- * a second type, or (bosses aside) an ability PokéRogue rates highly enough to use as a passive.
+ * a type in place of the one it attacks with least (or as a second type),
+ * or (bosses aside) an ability PokéRogue rates highly enough to use as a passive.
  */
 export function generateEnemyGrafts(): void {
   const { currentBattle, gameMode } = globalScene;
@@ -118,7 +124,7 @@ function rollEnemyGraft(enemy: EnemyPokemon, isBoss: boolean): void {
     if (piece.kind === GraftKind.MOVE) {
       graftEnemyMove(enemy, piece.value);
     } else {
-      applyGraftPiece(piece, enemy, 1);
+      applyGraftPiece(piece, enemy, getEnemyTypeSlot(enemy));
     }
     return;
   }
@@ -187,12 +193,16 @@ function getEnemyPiece(
       return canGraftPiece(piece, enemy) ? piece : null;
     }
     case GraftKind.TYPE: {
-      // Only as a second type: an enemy never loses a type, so a Gym Leader's team keeps its specialty
-      const [type1, type2] = getGraftTypeSlots(enemy);
-      if (type2 !== null || donor.type1 === type1) {
+      // One grafted type at most, so an enemy always keeps one of its own
+      if (enemy.customPokemonData.graftTypes.some(type => type != null)) {
         return null;
       }
-      return { kind, value: donor.type1 };
+      const ownTypes = getGraftTypeSlots(enemy);
+      const types = [donor.type1, donor.type2].filter(type => type !== null && !ownTypes.includes(type));
+      if (types.length === 0) {
+        return null;
+      }
+      return { kind, value: randSeedItem(types) as PokemonType };
     }
     default:
       return null;
@@ -229,11 +239,93 @@ function getWeakestMoveIndex(enemy: EnemyPokemon): number {
 }
 
 /** Teach an enemy a grafted move, over its weakest attack if it already knows 4 moves. */
-function graftEnemyMove(enemy: EnemyPokemon, moveId: number): void {
+function graftEnemyMove(enemy: EnemyPokemon, moveId: MoveId): void {
   const moveset = enemy.getMoveset(true);
-  const index = moveset.length < 4 ? moveset.length : getWeakestMoveIndex(enemy);
+  let index = moveset.length < 4 ? moveset.length : getWeakestMoveIndex(enemy);
   if (index === -1) {
-    return;
+    index = moveset.length - 1;
   }
   enemy.moveset[index] = new PokemonMove(moveId);
+}
+
+/**
+ * Choose the type slot a grafted type goes in on an enemy.
+ * A single-type Pokemon gets it as a second type. Otherwise it replaces the type the Pokemon attacks with least,
+ * and never the specialty type of its trainer.
+ */
+function getEnemyTypeSlot(enemy: EnemyPokemon): number {
+  const [type1, type2] = getGraftTypeSlots(enemy);
+  if (type2 === null) {
+    return 1;
+  }
+
+  const trainerConfig = enemy.hasTrainer() ? globalScene.currentBattle?.trainer?.config : undefined;
+  if (trainerConfig?.hasSpecialtyType()) {
+    if (type1 === trainerConfig.specialtyType) {
+      return 1;
+    }
+    if (type2 === trainerConfig.specialtyType) {
+      return 0;
+    }
+  }
+
+  const countAttacks = (type: PokemonType) =>
+    enemy.getMoveset(true).filter(move => {
+      const data = allMoves[move.moveId];
+      return data.category !== MoveCategory.STATUS && data.type === type;
+    }).length;
+  const attacks1 = countAttacks(type1);
+  const attacks2 = countAttacks(type2);
+  if (attacks1 !== attacks2) {
+    return attacks1 < attacks2 ? 0 : 1;
+  }
+  return randSeedInt(2);
+}
+
+/**
+ * GRAFTED: Graft a trainer's specialty type onto a Pokemon from outside that specialty,
+ * and give it an attack of that type if it has none.
+ *
+ * Used for the one off-type Pokemon that Gym Leaders and the Elite Four field.
+ * @param enemy - The Pokemon to graft
+ * @param specialtyType - The specialty type of its trainer
+ */
+export function applySpecialtyGraft(enemy: EnemyPokemon, specialtyType: PokemonType): void {
+  const [type1, type2] = getGraftTypeSlots(enemy);
+  if (type1 !== specialtyType && type2 !== specialtyType) {
+    const piece: GraftPiece = { kind: GraftKind.TYPE, value: specialtyType as RegularPokemonType };
+    applyGraftPiece(piece, enemy, getEnemyTypeSlot(enemy));
+  }
+
+  const hasSpecialtyAttack = enemy.getMoveset(true).some(move => {
+    const data = allMoves[move.moveId];
+    return data.category !== MoveCategory.STATUS && data.type === specialtyType;
+  });
+  if (hasSpecialtyAttack) {
+    return;
+  }
+
+  // The TM tiers PokéRogue lets an enemy of this level have, and always at least the common ones
+  const allowedTiers = new Set<ModifierTier>([ModifierTier.COMMON]);
+  if (enemy.level >= GREAT_TIER_TM_LEVEL_REQUIREMENT) {
+    allowedTiers.add(ModifierTier.GREAT);
+  }
+  if (enemy.level >= ULTRA_TIER_TM_LEVEL_REQUIREMENT) {
+    allowedTiers.add(ModifierTier.ULTRA);
+  }
+  const attacks = Object.keys(tmPoolTiers)
+    .map(moveId => allMoves[Number(moveId)])
+    .filter(
+      move =>
+        move.type === specialtyType
+        && allowedTiers.has(tmPoolTiers[move.id])
+        && getMoveScore(enemy, move) > 0
+        && !move.isUnimplemented
+        && !move.hasAttr("SacrificialAttr"),
+    );
+  if (attacks.length === 0) {
+    return;
+  }
+  const best = attacks.reduce((a, b) => (getMoveScore(enemy, b) > getMoveScore(enemy, a) ? b : a));
+  graftEnemyMove(enemy, best.id);
 }
