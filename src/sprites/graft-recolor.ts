@@ -64,8 +64,8 @@ const OUTLINE_EDGE = 5;
 const HUE_SPLIT = 96;
 /** Of 16: a group must cover this share of the pixels to stand for a type */
 const MIN_OWNER = 2;
-/** Of 16: a second group must cover this share of the main group's pixels to take a type */
-const SECOND_MIN = 2;
+/** Of 256: a second group must cover this share of the main group's pixels to take a type, in Grafted Emerald */
+const SECOND_MIN_EMERALD = 32;
 /** Of 16: the share of the main group's pixels (its shadows) a type without a group takes */
 const SPLIT = 6;
 /** A main group darker than this gives its highlights instead (dark shadows can't show a color) */
@@ -306,6 +306,9 @@ function recognizable(pal: readonly Rgb[], group: readonly number[], t: Rgb): bo
  * @param speciesTypes - The species' own type in each slot (the same type twice for a single-type species)
  * @param effectiveTypes - The type the Pokemon has in each slot after its grafts
  * @param painted - If given, the regions that get repainted are added to it, as lists of palette indices
+ * @param secondMin - Of 256: the share of the main color group's pixels another group must cover to stand for a type
+ *   that has no colors of its own. Below it, that type takes the main group's shadows or highlights instead.
+ *   Defaults to Grafted Emerald's value.
  * @returns The repainted palette, in 5-bit channels
  */
 export function recolorTypes(
@@ -315,6 +318,7 @@ export function recolorTypes(
   speciesTypes: readonly [PokemonType, PokemonType],
   effectiveTypes: readonly [PokemonType, PokemonType],
   painted?: number[][],
+  secondMin = SECOND_MIN_EMERALD,
 ): Rgb[] {
   const out = pal.map(c => c.slice() as Rgb);
   const species = speciesTypes.slice();
@@ -363,7 +367,7 @@ export function recolorTypes(
       .map((_, j) => j)
       .filter(j => j !== owner[0] && (j !== white || isNeutral(col(eff[1]))))
       .sort((a, b) => weights[b] - weights[a]);
-    if (others.length > 0 && weights[others[0]] * 16 >= weights[owner[0]] * SECOND_MIN) {
+    if (others.length > 0 && weights[others[0]] * 256 >= weights[owner[0]] * secondMin) {
       regions[1] = groups[others[0]];
     }
   }
@@ -549,6 +553,7 @@ export function computeGraftColors(
   colors: readonly SpriteColor[],
   speciesTypes: readonly [PokemonType, PokemonType],
   effectiveTypes: readonly [PokemonType, PokemonType],
+  secondMin?: number,
 ): Rgb[] {
   const pal = colors.map(c => to5(c.base));
   const regions: number[][] = [];
@@ -559,6 +564,7 @@ export function computeGraftColors(
     speciesTypes,
     effectiveTypes,
     regions,
+    secondMin,
   );
 
   const drawn = colors.map(color => color.shown);
