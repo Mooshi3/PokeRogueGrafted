@@ -39,6 +39,7 @@ export const graftLocaleEn = {
     },
   },
   harvested: "{{pokemonName}} was harvested!",
+  spliceConfirm: "Do you really want to break down {{pokemonName}}?",
   spliced: "{{pokemonName}} was broken down!",
   typeSlotQuestion: "Replace which type?",
   typeSlotAdd: "Add as second type",

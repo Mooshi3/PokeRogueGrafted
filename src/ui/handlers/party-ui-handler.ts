@@ -134,6 +134,8 @@ export class PartyUiHandler extends MessageUiHandler {
   private selectFilter: PokemonSelectFilter | PokemonModifierTransferSelectFilter;
   private moveSelectFilter: PokemonMoveSelectFilter;
   private tmMoveId: MoveId;
+  /** GRAFTED: Whether every Pokemon can learn {@linkcode tmMoveId} (a grafted move rather than a TM) */
+  private tmAlwaysCompatible = false;
   private modifierItemId: EvolutionItem | FormChangeItem | undefined;
   private showMovePp: boolean;
 
@@ -298,6 +300,8 @@ export class PartyUiHandler extends MessageUiHandler {
     this.tmMoveId = args.length > 5 && args[5] ? args[5] : MoveId.NONE;
     this.showMovePp = args.length > 6 && args[6];
     this.modifierItemId = args.length > 7 ? (args[7] as EvolutionItem | FormChangeItem | undefined) : undefined;
+    // GRAFTED: a grafted move can be taught to any Pokemon
+    this.tmAlwaysCompatible = args.length > 8 && !!args[8];
 
     this.partyContainer.setVisible(true);
     if (this.isItemManageMode()) {
@@ -1205,6 +1209,7 @@ export class PartyUiHandler extends MessageUiHandler {
         this.partyUiMode,
         this.tmMoveId,
         this.modifierItemId,
+        this.tmAlwaysCompatible,
       );
       globalScene.add.existing(partySlot);
       this.partySlotsContainer.add(partySlot);
@@ -2010,6 +2015,7 @@ class PartySlot extends Phaser.GameObjects.Container {
     partyUiMode: PartyUiMode,
     tmMoveId: MoveId,
     modifierItemId: EvolutionItem | FormChangeItem | undefined,
+    tmAlwaysCompatible = false,
   ) {
     const isBenched = slotIndex >= globalScene.currentBattle.getBattlerCount();
     const isDoubleBattle = globalScene.currentBattle.double;
@@ -2041,14 +2047,19 @@ class PartySlot extends Phaser.GameObjects.Container {
     this.pokemon = pokemon;
     this.iconAnimHandler = iconAnimHandler;
 
-    this.setup(partyUiMode, tmMoveId, modifierItemId);
+    this.setup(partyUiMode, tmMoveId, modifierItemId, tmAlwaysCompatible);
   }
 
   getPokemon(): PlayerPokemon {
     return this.pokemon;
   }
 
-  setup(partyUiMode: PartyUiMode, tmMoveId: MoveId, modifierItemId: EvolutionItem | FormChangeItem | undefined) {
+  setup(
+    partyUiMode: PartyUiMode,
+    tmMoveId: MoveId,
+    modifierItemId: EvolutionItem | FormChangeItem | undefined,
+    tmAlwaysCompatible = false,
+  ) {
     const isItemManageMode = partyUiMode === PartyUiMode.MODIFIER_TRANSFER || partyUiMode === PartyUiMode.DISCARD;
 
     this.slotBgKey = this.isBenched
@@ -2258,7 +2269,7 @@ class PartySlot extends Phaser.GameObjects.Container {
 
       if (this.pokemon.getMoveset().some(m => m.moveId === tmMoveId)) {
         slotTmText = i18next.t("partyUiHandler:learned");
-      } else if (this.pokemon.isTmCompatible(tmMoveId)) {
+      } else if (tmAlwaysCompatible || this.pokemon.isTmCompatible(tmMoveId)) {
         slotTmText = i18next.t("partyUiHandler:able");
       } else {
         slotTmText = i18next.t("partyUiHandler:notAble");

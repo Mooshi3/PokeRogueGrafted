@@ -1,5 +1,6 @@
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
+import { getPokemonNameWithAffix } from "#app/messages";
 import { activeOverrides } from "#app/overrides";
 import type { GraftPiece } from "#data/graft";
 import { getGraftTypeSlots } from "#data/graft";
@@ -20,7 +21,9 @@ import {
   EvolutionItemModifierType,
   FormChangeItemModifierType,
   FusePokemonModifierType,
+  GraftMoveModifierType,
   GraftPieceModifierType,
+  GraftSplicerModifierType,
   getGraftPieceModifierType,
   getPlayerModifierTypeOptions,
   getPlayerShopModifierTypeOptionsForWave,
@@ -198,6 +201,8 @@ export class SelectModifierPhase extends BattlePhase {
         this.openFusionMenu(modifierType, cost, modifierSelectCallback);
       } else if (modifierType instanceof GraftPieceModifierType && modifierType.piece.kind === GraftKind.TYPE) {
         this.openGraftTypeMenu(modifierType, cost, modifierSelectCallback);
+      } else if (modifierType instanceof GraftSplicerModifierType) {
+        this.openGraftSplicerMenu(modifierType, cost, modifierSelectCallback);
       } else {
         this.openModifierMenu(modifierType, cost, modifierSelectCallback);
       }
@@ -360,6 +365,60 @@ export class SelectModifierPhase extends BattlePhase {
     return this.customModifierSettings?.graft;
   }
 
+  /** GRAFTED: Whether this screen is a choice of graft pieces rather than of items. */
+  public isGraftSelect(): boolean {
+    return !!this.graft;
+  }
+
+  /**
+   * GRAFTED: Go back to the selection screen after a prompt shown over it was declined,
+   * and put the highlighted option's description back in the message box.
+   */
+  private returnToModifierSelect(modifierSelectCallback: ModifierSelectCallback): void {
+    this.resetModifierSelect(modifierSelectCallback);
+    const handler = globalScene.ui.handlers[UiMode.MODIFIER_SELECT] as ModifierSelectUiHandler;
+    handler.setCursor(handler.getCursor());
+  }
+
+  /**
+   * GRAFTED: Opens the party menu for the Graft Splicer, then asks for confirmation,
+   * since the chosen Pokemon is lost.
+   */
+  private openGraftSplicerMenu(
+    modifierType: GraftSplicerModifierType,
+    cost: number,
+    modifierSelectCallback: ModifierSelectCallback,
+  ): void {
+    const party = globalScene.getPlayerParty();
+    globalScene.ui.setModeWithoutClear(
+      UiMode.PARTY,
+      PartyUiMode.MODIFIER,
+      -1,
+      (slotIndex: number, _option: PartyOption) => {
+        if (slotIndex >= 6) {
+          this.resetModifierSelect(modifierSelectCallback);
+          return;
+        }
+
+        const pokemon = party[slotIndex];
+        const confirmOptions: ConfirmModeConfig = {
+          yesHandler: () => {
+            globalScene.ui.revertMode();
+            this.applyModifier(modifierType.newModifier(pokemon)!, cost, true);
+          },
+          noHandler: () => this.returnToModifierSelect(modifierSelectCallback),
+        };
+        globalScene.ui.setMode(UiMode.MODIFIER_SELECT, this.isPlayer()).then(() => {
+          globalScene.ui.showText(
+            i18next.t("graft:spliceConfirm", { pokemonName: getPokemonNameWithAffix(pokemon, false) }),
+            { callback: () => globalScene.ui.setOverlayMode(UiMode.CONFIRM, confirmOptions) },
+          );
+        });
+      },
+      modifierType.selectFilter,
+    );
+  }
+
   /**
    * GRAFTED: Work out which pieces are still on offer.
    * @param graft - The graft settings of this phase
@@ -458,7 +517,7 @@ export class SelectModifierPhase extends BattlePhase {
         options.push({
           label: i18next.t("menu:cancel"),
           handler: () => {
-            this.resetModifierSelect(modifierSelectCallback);
+            this.returnToModifierSelect(modifierSelectCallback);
             return true;
           },
         });
@@ -553,6 +612,7 @@ export class SelectModifierPhase extends BattlePhase {
       tmMoveId,
       isPpRestoreModifier,
       modifierItemId,
+      modifierType instanceof GraftMoveModifierType,
     );
   }
 

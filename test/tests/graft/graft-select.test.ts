@@ -127,6 +127,23 @@ describe("Grafts - Selection", () => {
     expect(bulbasaur.getTypes()).toEqual([PokemonType.GRASS, PokemonType.STEEL]);
   });
 
+  it("should go back to the pieces when the type prompt is cancelled", async () => {
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const bulbasaur = game.field.getPlayerPokemon();
+    const handler = await startGraftSelect([{ kind: GraftKind.TYPE, value: PokemonType.STEEL }]);
+
+    handler.setRowCursor(1);
+    handler.setCursor(0);
+    handler.processInput(Button.ACTION);
+    await selectPartySlot(0);
+    await vi.waitFor(() => expect(scene.ui.mode).toBe(UiMode.OPTION_SELECT));
+    scene.ui.getHandler().processInput(Button.CANCEL);
+
+    await vi.waitFor(() => expect(scene.ui.mode).toBe(UiMode.MODIFIER_SELECT));
+    await vi.waitFor(() => expect(handler["awaitingActionInput"]).toBe(true));
+    expect(bulbasaur.getTypes()).toEqual([PokemonType.GRASS, PokemonType.POISON]);
+  });
+
   it("should teach a move piece to a Pokemon that couldn't learn it otherwise", async () => {
     await game.classicMode.startBattle(SpeciesId.MAGIKARP);
     const magikarp = game.field.getPlayerPokemon();
@@ -159,11 +176,14 @@ describe("Grafts - Selection", () => {
     let handler = getSelectHandler();
     await vi.waitFor(() => expect(handler["awaitingActionInput"]).toBe(true));
 
-    // Take the Graft Splicer and break Charmander down
+    // Take the Graft Splicer and break Charmander down, after confirming
     handler.setRowCursor(1);
     handler.setCursor(0);
     handler.processInput(Button.ACTION);
     await selectPartySlot(1);
+    await vi.waitFor(() => expect(scene.ui.mode).toBe(UiMode.CONFIRM));
+    expect(scene.getPlayerParty()).toHaveLength(3);
+    scene.ui.getHandler().processInput(Button.ACTION);
     await game.phaseInterceptor.to("SelectModifierPhase");
 
     expect(scene.getPlayerParty().map(p => p.species.speciesId)).toEqual([SpeciesId.BULBASAUR, SpeciesId.SQUIRTLE]);

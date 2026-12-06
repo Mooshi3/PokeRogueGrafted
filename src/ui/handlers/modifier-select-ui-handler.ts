@@ -248,6 +248,7 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
         sliceWidth * (col + 1) + sliceWidth * 0.5,
         -globalScene.scaledCanvas.height / 2 - globalScene.game.canvas.height / 32 - (42 - (28 * row - 1)),
         shopTypeOptions[m],
+        true,
       );
       option.setScale(0.375);
       globalScene.add.existing(option);
@@ -367,7 +368,11 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
         // before the animations have completed, causing errors).
         Promise.allSettled([...shopAnimPromises, ...rewardAnimAllSettledPromises]).then(() => {
           const updateCursorTarget = () => {
-            if (settings.display.shopCursorTarget === ShopCursorTarget.CHECK_TEAM) {
+            if (selectPhase?.isGraftSelect() && this.shopOptionsRows.length > 0) {
+              // GRAFTED: after a splice, start on the pieces rather than on "Continue"
+              this.setRowCursor(this.shopOptionsRows.length + 1);
+              this.setCursor(0);
+            } else if (settings.display.shopCursorTarget === ShopCursorTarget.CHECK_TEAM) {
               this.setRowCursor(0);
               this.setCursor(2);
             } else if (
@@ -387,7 +392,9 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
 
           updateCursorTarget();
 
-          handleTutorial(Tutorial.SELECT_ITEM).then(res => {
+          // GRAFTED: the reward tutorial doesn't describe a choice of graft pieces
+          const tutorial = selectPhase?.isGraftSelect() ? Promise.resolve(false) : handleTutorial(Tutorial.SELECT_ITEM);
+          tutorial.then(res => {
             if (res) {
               updateCursorTarget();
             }
@@ -798,16 +805,23 @@ class ModifierOption extends Phaser.GameObjects.Container {
   private itemText: Phaser.GameObjects.Text;
   private itemCostText: Phaser.GameObjects.Text;
 
-  constructor(x: number, y: number, modifierTypeOption: ModifierTypeOption) {
+  /**
+   * Whether this option sits in the shop rows rather than among the rewards.
+   * GRAFTED: the pieces of a spliced Pokemon are shop options without a cost.
+   */
+  private readonly isShopOption: boolean;
+
+  constructor(x: number, y: number, modifierTypeOption: ModifierTypeOption, isShopOption = !!modifierTypeOption.cost) {
     super(globalScene, x, y);
 
     this.modifierTypeOption = modifierTypeOption;
+    this.isShopOption = isShopOption;
 
     this.setup();
   }
 
   setup() {
-    if (!this.modifierTypeOption.cost) {
+    if (!this.isShopOption) {
       const getPb = (): Phaser.GameObjects.Sprite => {
         const pb = globalScene.add.sprite(0, -182, "pb", this.getPbAtlasKey(-this.modifierTypeOption.upgradeCount));
         pb.setScale(2);
@@ -835,7 +849,7 @@ class ModifierOption extends Phaser.GameObjects.Container {
     this.item = getItem();
     this.itemContainer.add(this.item);
 
-    if (!this.modifierTypeOption.cost) {
+    if (!this.isShopOption) {
       this.itemTint = getItem()
         .setTint(Phaser.Display.Color.GetColor(255, 192, 255))
         .setTintMode(Phaser.TintModes.FILL);
@@ -850,7 +864,7 @@ class ModifierOption extends Phaser.GameObjects.Container {
     );
     this.add(this.itemText);
 
-    if (this.modifierTypeOption.cost) {
+    if (this.isShopOption) {
       this.itemCostText = addTextObject(0, 45, "", TextStyle.MONEY, {
         align: "center",
       });
