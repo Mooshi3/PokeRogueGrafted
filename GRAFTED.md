@@ -47,7 +47,7 @@ Pieces are never stored. They're offered on the reward screen and whatever isn't
 - A successful throw harvests the Pokémon instead of catching it: 3 random pieces are offered, pick 1.
   At most 2 of the 3 are stats. **(open)**
 - A harvest doesn't count as a catch (no Pokédex entry, no starter unlock).
-- A run starts with none. "3x Graft Ball" is a Great-tier reward with the same weight as Great Balls:
+- A run starts with none. "5x Graft Ball" is a Great-tier reward with the same weight as Great Balls:
   measured at wave 25, it's on about 1 reward screen in 12. **(open)**
 - Bosses follow the normal ball rule (break their shields first).
 

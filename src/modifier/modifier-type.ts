@@ -1911,7 +1911,7 @@ const modifierTypeInitObj = Object.freeze({
   ROGUE_BALL: () => new AddPokeballModifierType("rb", PokeballType.ROGUE_BALL, 5),
   MASTER_BALL: () => new AddPokeballModifierType("mb", PokeballType.MASTER_BALL, 1),
   /** GRAFTED */
-  GRAFT_BALL: () => new AddPokeballModifierType("graft_ball", PokeballType.GRAFT_BALL, 3),
+  GRAFT_BALL: () => new AddPokeballModifierType("graft_ball", PokeballType.GRAFT_BALL, 5),
   /** GRAFTED */
   GRAFT_SPLICER: () => new GraftSplicerModifierType(),
 
