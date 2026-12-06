@@ -1,6 +1,7 @@
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
 import { Gender, getGenderColor, getGenderSymbol } from "#data/gender";
+import { getGraftSummary } from "#data/graft";
 import { getTypeRgb } from "#data/type";
 import { PokemonType } from "#enums/pokemon-type";
 import { Stat } from "#enums/stat";
@@ -13,6 +14,9 @@ import { fixedInt, getLocalizedSpriteKey, getShinyDescriptor } from "#utils/comm
 import { getPokemonTypeLocaleKey } from "#utils/i18n";
 import i18next from "i18next";
 import Phaser from "phaser";
+
+/** GRAFTED: The color of the icon marking a Pokemon that has grafts */
+const GRAFT_ICON_TINT = 0x62c462;
 
 /**
  * Parameters influencing the position of elements within the battle info container
@@ -67,6 +71,8 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
   protected shinyIcon: Phaser.GameObjects.Sprite;
   protected fusionShinyIcon: Phaser.GameObjects.Sprite;
   protected splicedIcon: Phaser.GameObjects.Sprite;
+  /** GRAFTED: Shown next to the name of a Pokemon that has grafts; hovering it lists them */
+  protected graftIcon: Phaser.GameObjects.Sprite;
   protected statusIndicator: Phaser.GameObjects.Sprite;
   protected levelContainer: Phaser.GameObjects.Container;
   protected hpLabel: Phaser.GameObjects.Image;
@@ -126,7 +132,17 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
       .setInteractive(hitArea, hitCallback)
       .setPositionRelative(this.nameText, 0, 2);
 
-    this.add([this.teraIcon, this.shinyIcon, this.fusionShinyIcon, this.splicedIcon]);
+    this.graftIcon = globalScene.add
+      .sprite(0, 0, "icon_spliced")
+      .setName("icon_graft")
+      .setVisible(false)
+      .setOrigin(0)
+      .setScale(0.5)
+      .setTint(GRAFT_ICON_TINT)
+      .setInteractive(hitArea, hitCallback)
+      .setPositionRelative(this.nameText, 0, 2);
+
+    this.add([this.teraIcon, this.shinyIcon, this.fusionShinyIcon, this.splicedIcon, this.graftIcon]);
   }
 
   /**
@@ -294,6 +310,21 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
         ),
       )
       .on("pointerout", () => globalScene.ui.hideTooltip());
+
+    // GRAFTED
+    this.graftIcon
+      .setPositionRelative(
+        this.nameText,
+        baseWidth
+          + this.genderText.displayWidth
+          + 1
+          + (this.teraIcon.visible ? this.teraIcon.displayWidth + 1 : 0)
+          + (this.splicedIcon.visible ? this.splicedIcon.displayWidth + 1 : 0),
+        2.5,
+      )
+      .setVisible(pokemon.customPokemonData.hasGrafts())
+      .on("pointerover", () => globalScene.ui.showTooltip(i18next.t("graft:grafts"), getGraftSummary(pokemon)))
+      .on("pointerout", () => globalScene.ui.hideTooltip());
   }
 
   /**
@@ -311,7 +342,8 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
         + this.genderText.displayWidth
         + 1
         + (this.teraIcon.visible ? this.teraIcon.displayWidth + 1 : 0)
-        + (this.splicedIcon.visible ? this.splicedIcon.displayWidth + 1 : 0),
+        + (this.splicedIcon.visible ? this.splicedIcon.displayWidth + 1 : 0)
+        + (this.graftIcon.visible ? this.graftIcon.displayWidth + 1 : 0),
       2.5,
     );
     this.shinyIcon
@@ -495,7 +527,7 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
    * Called by {@linkcode updateInfo} to update the position of the tera, spliced, and shiny icons
    * @param isFusion - Whether the pokemon is a fusion or not
    */
-  protected updateIconDisplay(isFusion: boolean): void {
+  protected updateIconDisplay(isFusion: boolean, hasGrafts = false): void {
     this.teraIcon.setPositionRelative(this.nameText, this.nameText.displayWidth + this.genderText.displayWidth + 1, 2);
     this.splicedIcon
       .setVisible(isFusion)
@@ -507,13 +539,25 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
           + (this.teraIcon.visible ? this.teraIcon.displayWidth + 1 : 0),
         1.5,
       );
+    this.graftIcon
+      .setVisible(hasGrafts)
+      .setPositionRelative(
+        this.nameText,
+        this.nameText.displayWidth
+          + this.genderText.displayWidth
+          + 1
+          + (this.teraIcon.visible ? this.teraIcon.displayWidth + 1 : 0)
+          + (this.splicedIcon.visible ? this.splicedIcon.displayWidth + 1 : 0),
+        1.5,
+      );
     this.shinyIcon.setPositionRelative(
       this.nameText,
       this.nameText.displayWidth
         + this.genderText.displayWidth
         + 1
         + (this.teraIcon.visible ? this.teraIcon.displayWidth + 1 : 0)
-        + (this.splicedIcon.visible ? this.splicedIcon.displayWidth + 1 : 0),
+        + (this.splicedIcon.visible ? this.splicedIcon.displayWidth + 1 : 0)
+        + (this.graftIcon.visible ? this.graftIcon.displayWidth + 1 : 0),
       2.5,
     );
   }
@@ -583,8 +627,11 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
 
     const isFusion = pokemon.isFusion(true);
 
-    if (nameUpdated || teraTypeUpdated) {
-      this.updateIconDisplay(isFusion);
+    // GRAFTED: a graft can be added between waves, without the name or Tera type changing
+    const hasGrafts = pokemon.customPokemonData.hasGrafts();
+
+    if (nameUpdated || teraTypeUpdated || hasGrafts !== this.graftIcon.visible) {
+      this.updateIconDisplay(isFusion, hasGrafts);
     }
 
     this.updateStatusIcon(pokemon);

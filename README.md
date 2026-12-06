@@ -13,6 +13,9 @@ SPDX-License-Identifier: CC-BY-NC-SA-4.0
 [![GNU AGPLv3 License Static Badge](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 </div>
 
+> **PokéRogue Grafted** is a fork that adds grafting: harvest pieces of wild Pokémon with Graft Balls and graft them onto your team.
+> See [GRAFTED.md](./GRAFTED.md) for what it adds and how to run it.
+
 PokéRogue is a browser based Pokémon fangame heavily inspired by the roguelite genre. Battle endlessly while gathering stacking items, exploring many different biomes, fighting trainers, bosses, and more!
 
 # Contributing

@@ -441,7 +441,7 @@ export class AttemptCapturePhase extends PokemonPhase {
 
           if (pieces.length > 0) {
             phaseManager.unshiftNew("SelectModifierPhase", 0, undefined, {
-              graft: { pieces, multi: false },
+              graft: { pieces, splice: false },
               rerollMultiplier: -1,
             });
           }

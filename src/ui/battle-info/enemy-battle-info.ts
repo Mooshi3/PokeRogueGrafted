@@ -197,6 +197,7 @@ export class EnemyBattleInfo extends BattleInfo {
         this.genderText,
         this.teraIcon,
         this.splicedIcon,
+        this.graftIcon,
         this.shinyIcon,
         this.ownedIcon,
         this.championRibbon,

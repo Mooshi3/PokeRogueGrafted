@@ -123,6 +123,7 @@ export class PlayerBattleInfo extends BattleInfo {
       this.genderText,
       this.teraIcon,
       this.splicedIcon,
+      this.graftIcon,
       this.shinyIcon,
       this.statusIndicator,
       this.levelContainer,

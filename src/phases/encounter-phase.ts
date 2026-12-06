@@ -8,6 +8,7 @@ import { activeOverrides } from "#app/overrides";
 import { handleTutorial, Tutorial } from "#app/tutorial";
 import { initEncounterAnims, loadEncounterAnimAssets } from "#data/battle-anims";
 import { getCharVariantFromDialogue } from "#data/dialogue";
+import { generateEnemyGrafts } from "#data/enemy-grafts";
 import { getNatureName } from "#data/nature";
 import { BattleType } from "#enums/battle-type";
 import { BattlerIndex } from "#enums/battler-index";
@@ -278,6 +279,8 @@ export class EncounterPhase extends BattlePhase {
           battle.battleType === BattleType.TRAINER ? ModifierPoolType.TRAINER : ModifierPoolType.WILD,
         );
         globalScene.generateEnemyModifiers();
+        // GRAFTED: enemies get grafts as well as held items
+        generateEnemyGrafts();
         overrideModifiers(false);
 
         for (const enemy of globalScene.getEnemyField()) {

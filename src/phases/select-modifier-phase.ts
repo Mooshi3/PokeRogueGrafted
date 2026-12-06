@@ -2,7 +2,7 @@ import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { activeOverrides } from "#app/overrides";
 import type { GraftPiece } from "#data/graft";
-import { getGraftTypeSlots, isSameGraftPiece } from "#data/graft";
+import { getGraftTypeSlots } from "#data/graft";
 import { GraftKind } from "#enums/graft-kind";
 import { ModifierPoolType } from "#enums/modifier-pool-type";
 import type { ModifierTier } from "#enums/modifier-tier";
@@ -56,7 +56,7 @@ export class SelectModifierPhase extends BattlePhase {
 
   /** GRAFTED: The pieces still on offer, when this screen is a choice of graft pieces */
   private graftPieces: GraftPiece[] = [];
-  /** GRAFTED: The pieces shown in the shop rows after a splice, where any number of them can be grafted */
+  /** GRAFTED: The pieces shown in the shop rows after a splice */
   private graftShopOptions: ModifierTypeOption[] = [];
 
   constructor(
@@ -373,11 +373,11 @@ export class SelectModifierPhase extends BattlePhase {
     if (pending) {
       const pokemon = globalScene.getPlayerParty().find(p => p.id === pending.pokemonId);
       if (pokemon?.getMoveset(true).some(m => m.moveId === pending.piece.value)) {
-        this.graftPieces = graft.multi ? this.graftPieces.filter(p => !isSameGraftPiece(p, pending.piece)) : [];
+        this.graftPieces = [];
       }
     }
 
-    this.graftShopOptions = graft.multi
+    this.graftShopOptions = graft.splice
       ? this.graftPieces.map(piece => new ModifierTypeOption(getGraftPieceModifierType(piece), 0, 0))
       : [];
 
@@ -385,7 +385,7 @@ export class SelectModifierPhase extends BattlePhase {
   }
 
   /**
-   * GRAFTED: Graft the chosen piece, then either end the selection or offer what is left.
+   * GRAFTED: Graft the chosen piece and end the selection.
    * @param modifier - The modifier that grafts the piece
    * @param piece - The piece being grafted
    */
@@ -393,20 +393,18 @@ export class SelectModifierPhase extends BattlePhase {
     const graft = this.graft!;
     globalScene.addModifier(modifier, false, true);
 
-    const isMove = piece.kind === GraftKind.MOVE;
     // A move is only grafted once the `LearnMovePhase` (queued by the modifier) is over,
     // so the same pieces are queued again and the next selection checks how it went.
-    const remaining = isMove ? this.graftPieces : this.graftPieces.filter(p => !isSameGraftPiece(p, piece));
-    if (isMove || (graft.multi && remaining.length > 0)) {
+    if (piece.kind === GraftKind.MOVE) {
       globalScene.phaseManager.unshiftNew(
         "SelectModifierPhase",
         0,
         undefined,
         {
           graft: {
-            pieces: remaining,
-            multi: graft.multi,
-            pendingMove: isMove ? { pokemonId: (modifier as ConsumablePokemonModifier).pokemonId, piece } : undefined,
+            pieces: this.graftPieces,
+            splice: graft.splice,
+            pendingMove: { pokemonId: (modifier as ConsumablePokemonModifier).pokemonId, piece },
           },
           rerollMultiplier: -1,
         },
@@ -479,7 +477,7 @@ export class SelectModifierPhase extends BattlePhase {
   /**
    * Get the options shown in the shop rows of the selection screen.
    * @param baseCost - The base cost of the wave's shop items
-   * @returns The shop options; GRAFTED: after a splice, the pieces that can be grafted
+   * @returns The shop options; GRAFTED: after a splice, the spliced Pokemon's pieces
    */
   public getShopOptions(baseCost: number): ModifierTypeOption[] {
     if (this.graft) {
@@ -491,7 +489,7 @@ export class SelectModifierPhase extends BattlePhase {
   /** Whether the selection screen has shop rows. */
   public hasShop(): boolean {
     if (this.graft) {
-      return this.graft.multi;
+      return this.graft.splice;
     }
     return globalScene.gameMode.getShopStatus();
   }
@@ -565,7 +563,7 @@ export class SelectModifierPhase extends BattlePhase {
     globalScene.applyModifiers(TempExtraModifierModifier, true, modifierCountHolder);
 
     if (this.graft) {
-      return this.graft.multi ? 0 : this.graftPieces.length;
+      return this.graft.splice ? 0 : this.graftPieces.length;
     }
 
     // If custom modifiers are specified, overrides default item count
@@ -648,7 +646,7 @@ export class SelectModifierPhase extends BattlePhase {
   getModifierTypeOptions(modifierCount: number): ModifierTypeOption[] {
     if (this.graft) {
       // After a harvest, the pieces themselves are the rewards
-      return this.graft.multi
+      return this.graft.splice
         ? []
         : this.graftPieces.map(piece => new ModifierTypeOption(getGraftPieceModifierType(piece), 0));
     }

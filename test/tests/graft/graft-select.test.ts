@@ -46,9 +46,9 @@ describe("Grafts - Selection", () => {
   }
 
   /** Start a graft selection with the given pieces and wait for it to take input. */
-  async function startGraftSelect(pieces: GraftPiece[], multi: boolean): Promise<ModifierSelectUiHandler> {
+  async function startGraftSelect(pieces: GraftPiece[]): Promise<ModifierSelectUiHandler> {
     scene.phaseManager.unshiftPhase(
-      new SelectModifierPhase(0, undefined, { graft: { pieces, multi }, rerollMultiplier: -1 }),
+      new SelectModifierPhase(0, undefined, { graft: { pieces, splice: false }, rerollMultiplier: -1 }),
     );
     game.move.select(MoveId.TACKLE);
     await game.phaseInterceptor.to("SelectModifierPhase");
@@ -67,14 +67,15 @@ describe("Grafts - Selection", () => {
     partyHandler.processInput(Button.ACTION);
   }
 
-  it("should start a run with Graft Balls", async () => {
+  it("should start a run without Graft Balls", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR);
 
-    expect(scene.pokeballCounts[PokeballType.GRAFT_BALL]).toBe(3);
+    expect(scene.pokeballCounts[PokeballType.GRAFT_BALL]).toBe(0);
   });
 
   it("should offer pieces of a harvested Pokemon instead of catching it", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    scene.pokeballCounts[PokeballType.GRAFT_BALL] = 3;
 
     game.doThrowPokeball(PokeballType.GRAFT_BALL);
     await game.phaseInterceptor.to("SelectModifierPhase");
@@ -92,13 +93,10 @@ describe("Grafts - Selection", () => {
   it("should graft the chosen piece onto the chosen party member", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR, SpeciesId.CHARMANDER);
     const charmander = scene.getPlayerParty()[1];
-    const handler = await startGraftSelect(
-      [
-        { kind: GraftKind.ABILITY, value: AbilityId.INTIMIDATE },
-        { kind: GraftKind.STAT, value: 160, stat: Stat.SPATK },
-      ],
-      false,
-    );
+    const handler = await startGraftSelect([
+      { kind: GraftKind.ABILITY, value: AbilityId.INTIMIDATE },
+      { kind: GraftKind.STAT, value: 160, stat: Stat.SPATK },
+    ]);
     expect(handler.options).toHaveLength(2);
 
     handler.setRowCursor(1);
@@ -114,7 +112,7 @@ describe("Grafts - Selection", () => {
   it("should ask which type a type piece replaces", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR);
     const bulbasaur = game.field.getPlayerPokemon();
-    const handler = await startGraftSelect([{ kind: GraftKind.TYPE, value: PokemonType.STEEL }], false);
+    const handler = await startGraftSelect([{ kind: GraftKind.TYPE, value: PokemonType.STEEL }]);
 
     handler.setRowCursor(1);
     handler.setCursor(0);
@@ -132,7 +130,7 @@ describe("Grafts - Selection", () => {
   it("should teach a move piece to a Pokemon that couldn't learn it otherwise", async () => {
     await game.classicMode.startBattle(SpeciesId.MAGIKARP);
     const magikarp = game.field.getPlayerPokemon();
-    const handler = await startGraftSelect([{ kind: GraftKind.MOVE, value: MoveId.FLAMETHROWER }], false);
+    const handler = await startGraftSelect([{ kind: GraftKind.MOVE, value: MoveId.FLAMETHROWER }]);
 
     handler.setRowCursor(1);
     handler.setCursor(0);
@@ -145,14 +143,13 @@ describe("Grafts - Selection", () => {
     expect(magikarp.usedTMs).toContain(MoveId.FLAMETHROWER);
   });
 
-  it("should let any number of a spliced Pokemon's pieces be grafted", async () => {
+  it("should offer every piece of a spliced Pokemon and graft one of them", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR, SpeciesId.CHARMANDER, SpeciesId.SQUIRTLE);
     const [bulbasaur, charmander] = scene.getPlayerParty();
     const charmanderSpeed = charmander.calculateBaseStats()[Stat.SPD];
 
     scene.phaseManager.unshiftPhase(
       new SelectModifierPhase(0, undefined, {
-        guaranteedModifierTypeOptions: [],
         guaranteedModifierTypeFuncs: [modifierTypes.GRAFT_SPLICER],
         rerollMultiplier: -1,
       }),
@@ -174,25 +171,23 @@ describe("Grafts - Selection", () => {
     await vi.waitFor(() => expect(handler["awaitingActionInput"]).toBe(true));
     expect(handler.options).toHaveLength(0);
     const pieceOptions = handler.shopOptionsRows.flat();
-    expect(pieceOptions.length).toBeGreaterThanOrEqual(10);
+    // 2 moves, an ability, a type, a nature and 6 base stats
+    expect(pieceOptions).toHaveLength(11);
 
-    // Graft its Speed onto Bulbasaur; the rest stays on offer
-    const speedIndex = pieceOptions.findIndex(o => {
+    // Graft its Speed onto Bulbasaur, which ends the selection
+    const speedOption = pieceOptions.find(o => {
       const type = o.modifierTypeOption.type;
       return isGraftPieceModifierType(type) && type.piece.kind === GraftKind.STAT && type.piece.stat === Stat.SPD;
-    });
-    const row = handler.shopOptionsRows.findIndex(r => r.includes(pieceOptions[speedIndex]));
-    const col = handler.shopOptionsRows[row].indexOf(pieceOptions[speedIndex]);
+    })!;
+    const row = handler.shopOptionsRows.findIndex(r => r.includes(speedOption));
     // The first shop row is the highest row cursor
     handler.setRowCursor(handler.shopOptionsRows.length + 1 - row);
-    handler.setCursor(col);
+    handler.setCursor(handler.shopOptionsRows[row].indexOf(speedOption));
     handler.processInput(Button.ACTION);
     await selectPartySlot(0);
-    await game.phaseInterceptor.to("SelectModifierPhase");
+    await game.phaseInterceptor.to("SelectModifierPhase", false);
 
     expect(bulbasaur.calculateBaseStats()[Stat.SPD]).toBe(charmanderSpeed);
-    handler = getSelectHandler();
-    await vi.waitFor(() => expect(handler["awaitingActionInput"]).toBe(true));
-    expect(handler.shopOptionsRows.flat()).toHaveLength(pieceOptions.length - 1);
+    expect(scene.phaseManager.hasPhaseOfType("SelectModifierPhase")).toBe(false);
   });
 });

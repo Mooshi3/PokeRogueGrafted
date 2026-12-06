@@ -13,7 +13,7 @@ export const graftLocaleEn = {
   },
   graftSplicer: {
     name: "Graft Splicer",
-    description: "Breaks down one of your Pokémon into pieces for the rest of your party.",
+    description: "Breaks down one of your Pokémon for one of its pieces.",
   },
   piece: {
     move: {

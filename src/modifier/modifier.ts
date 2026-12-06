@@ -2357,7 +2357,7 @@ export class GraftPieceModifier extends ConsumablePokemonModifier {
 
 /**
  * GRAFTED: Modifier used for breaking a party Pokemon down with a Graft Splicer.
- * The Pokemon leaves the party, and its pieces are offered to the rest of the party.
+ * The Pokemon leaves the party, and one of its pieces can be grafted onto the rest of the party.
  */
 export class GraftSplicerModifier extends ConsumablePokemonModifier {
   /**
@@ -2382,7 +2382,7 @@ export class GraftSplicerModifier extends ConsumablePokemonModifier {
 
     globalScene.phaseManager.queueMessage(i18next.t("graft:spliced", { pokemonName }), { prompt: true });
     globalScene.phaseManager.unshiftNew("SelectModifierPhase", 0, undefined, {
-      graft: { pieces, multi: true },
+      graft: { pieces, splice: true },
       rerollMultiplier: -1,
     });
 

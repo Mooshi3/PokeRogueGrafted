@@ -133,6 +133,24 @@ describe("Grafts - Pieces", () => {
     expect(bulbasaur.getMaxHp()).toBe(1);
   });
 
+  it("should keep its own grafts and take the fused Pokemon's when spliced", async () => {
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR, SpeciesId.CHARMANDER);
+    const [bulbasaur, charmander] = game.scene.getPlayerParty();
+    applyGraftPiece({ kind: GraftKind.STAT, value: 200, stat: Stat.DEF }, bulbasaur);
+    applyGraftPiece({ kind: GraftKind.ABILITY, value: AbilityId.INTIMIDATE }, charmander);
+    applyGraftPiece({ kind: GraftKind.STAT, value: 145, stat: Stat.SPD }, charmander);
+    applyGraftPiece({ kind: GraftKind.TYPE, value: PokemonType.STEEL }, charmander, 0);
+
+    bulbasaur.fuse(charmander);
+
+    const baseStats = bulbasaur.calculateBaseStats();
+    expect(baseStats[Stat.DEF]).toBe(200);
+    // Bulbasaur's 45 Speed averaged with Charmander's grafted 145
+    expect(baseStats[Stat.SPD]).toBe(95);
+    expect(bulbasaur.getAbility().id).toBe(AbilityId.INTIMIDATE);
+    expect(bulbasaur.getTypes()).toEqual([PokemonType.GRASS, PokemonType.STEEL]);
+  });
+
   it("should keep grafts through a save and reload", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR);
     const bulbasaur = game.field.getPlayerPokemon();

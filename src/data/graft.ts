@@ -8,7 +8,7 @@ import { ModifierTier } from "#enums/modifier-tier";
 import { MoveId } from "#enums/move-id";
 import type { Nature } from "#enums/nature";
 import { PokemonType, type RegularPokemonType } from "#enums/pokemon-type";
-import { getStatKey, PERMANENT_STATS, type PermanentStat, Stat } from "#enums/stat";
+import { getShortenedStatKey, getStatKey, PERMANENT_STATS, type PermanentStat, Stat } from "#enums/stat";
 import type { Pokemon } from "#field/pokemon";
 import { randSeedShuffle } from "#utils/common";
 import { getPokemonTypeLocaleKey } from "#utils/i18n";
@@ -95,11 +95,6 @@ export function pickGraftPieces(pieces: readonly GraftPiece[], count = GRAFT_HAR
     picked.push(piece);
   }
   return pieces.filter(p => picked.includes(p));
-}
-
-/** Whether two pieces carry the same trait. */
-export function isSameGraftPiece(a: GraftPiece, b: GraftPiece): boolean {
-  return a.kind === b.kind && a.value === b.value && a.stat === b.stat;
 }
 
 /**
@@ -292,4 +287,30 @@ function setGraftType(pokemon: Pokemon, type: RegularPokemonType, typeSlot: numb
 export function getGraftTypeSlots(pokemon: Pokemon): [PokemonType, PokemonType | null] {
   const types = pokemon.getTypes({ includeTeraType: false, bypassSummonData: true, ignoreThirdType: true });
   return [types[0], types.length > 1 ? types[1] : null];
+}
+
+/**
+ * List a Pokemon's grafted ability, types, nature and base stats, one per line.
+ * Grafted moves aren't listed: once learned they are ordinary moves.
+ */
+export function getGraftSummary(pokemon: Pokemon): string {
+  const data = pokemon.customPokemonData;
+  const lines: string[] = [];
+  if (data.graftAbility !== -1) {
+    lines.push(allAbilities[data.graftAbility].name);
+  }
+  const types = data.graftTypes.filter(type => type != null);
+  if (types.length > 0) {
+    lines.push([...new Set(types)].map(type => getTypeName(type)).join("/"));
+  }
+  if (data.graftNature) {
+    lines.push(getNatureName(pokemon.getNature()));
+  }
+  for (const stat of PERMANENT_STATS) {
+    const value = data.graftStats[stat];
+    if (value != null && value >= 0) {
+      lines.push(`${i18next.t(getShortenedStatKey(stat))} ${value}`);
+    }
+  }
+  return lines.join("\n");
 }

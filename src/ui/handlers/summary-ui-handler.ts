@@ -1043,7 +1043,16 @@ export class SummaryUiHandler extends UiHandler {
           abilityInfo.labelImage.setOrigin(0, 0.5);
           profileContainer.add(abilityInfo.labelImage);
 
-          abilityInfo.nameText = addTextObject(7, 68, abilityInfo.ability?.name!, TextStyle.SUMMARY_ALT); // TODO: is this bang correct?
+          // GRAFTED: a grafted ability is shown in green
+          const isGrafted =
+            abilityInfo === this.abilityContainer
+            && abilityInfo.ability?.id === this.pokemon?.customPokemonData.graftAbility;
+          abilityInfo.nameText = addTextObject(
+            7,
+            68,
+            abilityInfo.ability?.name!, // TODO: is this bang correct?
+            isGrafted ? TextStyle.SUMMARY_GREEN : TextStyle.SUMMARY_ALT,
+          );
           abilityInfo.nameText.setOrigin(0, 1);
           profileContainer.add(abilityInfo.nameText);
 

@@ -5,7 +5,6 @@ import {
   ANTI_VARIANCE_WEIGHT_MODIFIER,
   AVERAGE_ENCOUNTERS_PER_RUN_TARGET,
   BASE_MYSTERY_ENCOUNTER_SPAWN_WEIGHT,
-  GRAFT_BALL_START_COUNT,
   MYSTERY_ENCOUNTER_SPAWN_MAX_WEIGHT,
 } from "#app/constants";
 import { eventBus } from "#app/event-bus";
@@ -1147,8 +1146,6 @@ export class BattleScene extends SceneBase {
           .map(t => [t, 0]),
       );
       this.pokeballCounts[PokeballType.POKEBALL] = 5;
-      // GRAFTED: every run starts with a few Graft Balls
-      this.pokeballCounts[PokeballType.GRAFT_BALL] = GRAFT_BALL_START_COUNT;
     }
 
     this.modifiers = [];

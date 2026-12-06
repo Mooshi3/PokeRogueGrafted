@@ -2557,10 +2557,11 @@ export interface GraftSelectSettings {
   /** The pieces on offer */
   pieces: GraftPiece[];
   /**
-   * `false` (a harvest): the pieces are the rewards, and only one can be grafted. \
-   * `true` (a splice): the pieces fill the shop rows, and any number of them can be grafted.
+   * Whether the pieces come from a spliced Pokemon rather than a harvested one.
+   * A splice offers every piece, which is too many for the reward row, so they fill the shop rows instead.
+   * Either way only one piece can be grafted.
    */
-  multi: boolean;
+  splice: boolean;
   /**
    * A move piece that was just handed to the `LearnMovePhase`.
    * If the Pokemon did learn the move, the piece is used up; otherwise it is offered again.

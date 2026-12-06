@@ -1627,6 +1627,13 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
     if (this.isFusion()) {
       const fusionBaseStats = this.getFusionSpeciesForm(true).baseStats.slice(0);
       applyChallenges(ChallengeType.FLIP_STAT, this, fusionBaseStats);
+      // GRAFTED: the fused Pokemon's grafted base stats go into the average
+      const fusionGraftStats = this.fusionCustomPokemonData?.graftStats ?? [];
+      for (const s of PERMANENT_STATS) {
+        if (fusionGraftStats[s] != null && fusionGraftStats[s] >= 0) {
+          fusionBaseStats[s] = fusionGraftStats[s];
+        }
+      }
 
       for (const s of PERMANENT_STATS) {
         baseStats[s] = Math.ceil((baseStats[s] + fusionBaseStats[s]) / 2);
@@ -2151,9 +2158,11 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
     if (fusionSpeciesForm) {
       // Check if the fusion Pokemon also has permanent changes from ME when determining the fusion types
       const fusionCustomTypes = this.fusionCustomPokemonData?.types ?? [];
+      // GRAFTED: the fused Pokemon brings its own grafted types along
+      const fusionGraftTypes = this.fusionCustomPokemonData?.graftTypes ?? [];
 
-      const fusionType1 = fusionCustomTypes[0] ?? fusionSpeciesForm.type1;
-      const fusionType2 = fusionCustomTypes[1] ?? fusionSpeciesForm.type2;
+      const fusionType1 = fusionGraftTypes[0] ?? fusionCustomTypes[0] ?? fusionSpeciesForm.type1;
+      const fusionType2 = fusionGraftTypes[1] ?? fusionCustomTypes[1] ?? fusionSpeciesForm.type2;
 
       // Assign second type if the fusion can provide one
       if (fusionType2 !== null && fusionType2 !== firstType) {
@@ -2230,6 +2239,10 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
       return allAbilities[this.customPokemonData.graftAbility];
     }
     if (this.isFusion()) {
+      // GRAFTED: a fusion takes the fused Pokemon's ability, grafted or not
+      if (this.fusionCustomPokemonData?.graftAbility != null && this.fusionCustomPokemonData.graftAbility !== -1) {
+        return allAbilities[this.fusionCustomPokemonData.graftAbility];
+      }
       if (this.fusionCustomPokemonData?.ability != null && this.fusionCustomPokemonData.ability !== -1) {
         return allAbilities[this.fusionCustomPokemonData.ability];
       }

@@ -4,9 +4,6 @@ import type { StarterSpeciesId } from "#types/starter-species-id";
 /** The maximum size of the player's party */
 export const PLAYER_PARTY_MAX_SIZE: number = 6;
 
-/** GRAFTED: The number of Graft Balls a new run starts with */
-export const GRAFT_BALL_START_COUNT: number = 3;
-
 /** Whether to use seasonal splash messages in general */
 export const USE_SEASONAL_SPLASH_MESSAGES: boolean = true;
 
