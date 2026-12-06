@@ -18,7 +18,9 @@ node desktop/build.mjs
 That makes `desktop/PokeRogueGrafted/PokeRogueGrafted.exe` (on Linux the same file without `.exe`). Double-click
 it to play: no server, no browser, no account. F11 is fullscreen.
 
-- The folder holds the whole game, so it can be moved anywhere or given a shortcut.
+- That `desktop/PokeRogueGrafted` folder holds the whole game, so it can be moved anywhere or given a shortcut.
+- The cloned folder itself is different: on Windows, moving it breaks the installed packages. Delete its
+  `node_modules` folder and run `pnpm install --frozen-lockfile` again.
 - Saves are kept in `%APPDATA%\PokeRogueGrafted` (Linux: `~/.config/PokeRogueGrafted`), not in that folder, so
   rebuilding or moving it keeps them.
 - After pulling an update, close the game and run `node desktop/build.mjs` again.

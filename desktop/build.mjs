@@ -121,10 +121,24 @@ function moveDir(from, to) {
   }
 }
 
+// On Windows pnpm links packages by absolute path, so they stop resolving when the folder is moved
+if (!fs.existsSync(path.join(rootDir, "node_modules", "vite", "bin", "vite.js"))) {
+  console.error(
+    "The game's packages aren't installed in this folder (moving the folder breaks them).\n"
+      + 'Delete the "node_modules" folder, run "pnpm install --frozen-lockfile", then run this again.',
+  );
+  process.exit(1);
+}
+
 const electronZip = await getElectron();
 
 console.log("Building the game...");
-execSync("pnpm build:app", { cwd: rootDir, stdio: "inherit" });
+try {
+  execSync("pnpm build:app", { cwd: rootDir, stdio: "inherit" });
+} catch {
+  console.error("\nThe game didn't build: see the error above.");
+  process.exit(1);
+}
 
 console.log("Putting the app together...");
 try {
