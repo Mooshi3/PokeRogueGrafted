@@ -368,6 +368,7 @@ export class Animation {
         this.doDefaultPbOpenParticles(x, y, 48);
         break;
       case PokeballType.GREAT_BALL:
+      case PokeballType.GRAFT_BALL:
         this.doDefaultPbOpenParticles(x, y, 96);
         break;
       case PokeballType.ULTRA_BALL:

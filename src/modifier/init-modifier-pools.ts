@@ -141,6 +141,8 @@ function initCommonModifierPool() {
 function initGreatModifierPool() {
   modifierPool[ModifierTier.GREAT] = [
     new WeightedModifierType(modifierTypes.GREAT_BALL, () => (hasMaximumBalls(PokeballType.GREAT_BALL) ? 0 : 6), 6),
+    // GRAFTED
+    new WeightedModifierType(modifierTypes.GRAFT_BALL, () => (hasMaximumBalls(PokeballType.GRAFT_BALL) ? 0 : 6), 6),
     new WeightedModifierType(modifierTypes.PP_UP, 2),
     new WeightedModifierType(
       modifierTypes.FULL_HEAL,
@@ -346,6 +348,8 @@ function initGreatModifierPool() {
 function initUltraModifierPool() {
   modifierPool[ModifierTier.ULTRA] = [
     new WeightedModifierType(modifierTypes.ULTRA_BALL, () => (hasMaximumBalls(PokeballType.ULTRA_BALL) ? 0 : 15), 15),
+    // GRAFTED: needs a Pokemon to break down and another one to graft onto
+    new WeightedModifierType(modifierTypes.GRAFT_SPLICER, (party: readonly Pokemon[]) => (party.length > 1 ? 9 : 0), 9),
     new WeightedModifierType(modifierTypes.MAX_LURE, lureWeightFunc(30, 4)),
     new WeightedModifierType(modifierTypes.BIG_NUGGET, skipInLastClassicWaveOrDefault(12)),
     new WeightedModifierType(modifierTypes.PP_MAX, 3),

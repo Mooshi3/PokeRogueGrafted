@@ -191,11 +191,14 @@ export class LearnMovePhase extends PlayerPartyMemberPokemonPhase {
    * @param Pokemon - The Pokemon learning the move
    */
   private async learnMove(index: number, move: Move, pokemon: Pokemon, textMessage?: string): Promise<void> {
-    if (this.learnMoveType === LearnMoveType.TM) {
+    if (this.learnMoveType === LearnMoveType.TM || this.learnMoveType === LearnMoveType.GRAFT) {
       if (!pokemon.usedTMs.includes(this.moveId)) {
         pokemon.usedTMs.push(this.moveId);
       }
-      globalScene.phaseManager.tryRemovePhase("SelectModifierPhase");
+      // GRAFTED: after a grafted move, the queued graft selection checks for itself whether the move was learned
+      if (this.learnMoveType === LearnMoveType.TM) {
+        globalScene.phaseManager.tryRemovePhase("SelectModifierPhase");
+      }
     } else if (this.learnMoveType === LearnMoveType.MEMORY) {
       if (this.cost === -1) {
         globalScene.phaseManager.tryRemovePhase("SelectModifierPhase");

@@ -32,6 +32,23 @@ export class CustomPokemonData {
   public passive: AbilityId | -1;
   public nature: Nature | -1;
   public types: (RegularPokemonType | null)[];
+  /**
+   * GRAFTED: The ability grafted onto this Pokemon, or `-1` if it has none.
+   * Unlike {@linkcode ability}, it also takes priority over the ability of a fusion.
+   */
+  public graftAbility: AbilityId | -1;
+  /**
+   * GRAFTED: The types grafted onto this Pokemon, by type slot (`null` = no graft in that slot).
+   * Unlike {@linkcode types}, a grafted slot also takes priority over the types of a fusion.
+   */
+  public graftTypes: (RegularPokemonType | null)[];
+  /**
+   * GRAFTED: The base stats grafted onto this Pokemon, indexed by permanent {@linkcode Stat} (`-1` = no graft for that stat).
+   * A grafted base stat replaces the one from the Pokemon's species (and fusion).
+   */
+  public graftStats: number[];
+  /** GRAFTED: Whether this Pokemon's {@linkcode nature} override came from a graft. */
+  public graftNature: boolean;
 
   constructor(data?: CustomPokemonData | Partial<CustomPokemonData>) {
     this.spriteScale = data?.spriteScale ?? -1;
@@ -39,6 +56,20 @@ export class CustomPokemonData {
     this.passive = data?.passive ?? -1;
     this.nature = data?.nature ?? -1;
     this.types = data?.types ?? [];
+    this.graftAbility = data?.graftAbility ?? -1;
+    this.graftTypes = data?.graftTypes?.slice(0, 2) ?? [];
+    this.graftStats = data?.graftStats?.slice(0, 6) ?? [];
+    this.graftNature = data?.graftNature ?? false;
+  }
+
+  /** GRAFTED: Whether this Pokemon has any graft at all. */
+  public hasGrafts(): boolean {
+    return (
+      this.graftAbility !== -1
+      || this.graftNature
+      || this.graftTypes.some(t => t != null)
+      || this.graftStats.some(s => s != null && s >= 0)
+    );
   }
 }
 

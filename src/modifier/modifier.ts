@@ -10,6 +10,7 @@ import { getBerryEffectFunc, getBerryPredicate } from "#data/berry";
 import { allMoves, modifierTypes } from "#data/data-lists";
 import { getLevelTotalExp } from "#data/exp";
 import { SpeciesFormChangeItemTrigger } from "#data/form-change-triggers";
+import { applyGraftPiece, getGraftPieces } from "#data/graft";
 import { MAX_PER_TYPE_POKEBALLS } from "#data/pokeball";
 import { getStatusEffectHealText } from "#data/status-effect";
 import { BattlerTagType } from "#enums/battler-tag-type";
@@ -31,6 +32,7 @@ import type {
   DoubleBattleChanceBoosterModifierType,
   EvolutionItemModifierType,
   FormChangeItemModifierType,
+  GraftPieceModifierType,
   ModifierOverride,
   ModifierType,
   PokemonBaseStatTotalModifierType,
@@ -2300,6 +2302,89 @@ export class TmModifier extends ConsumablePokemonModifier {
       this.type.moveId,
       LearnMoveType.TM,
     );
+
+    return true;
+  }
+}
+
+/**
+ * GRAFTED: Modifier used for grafting a move piece onto a Pokemon.
+ * Works like a TM, except that any Pokemon can learn the move.
+ */
+export class GraftMoveModifier extends TmModifier {
+  /**
+   * Applies {@linkcode GraftMoveModifier}
+   * @param playerPokemon - The {@linkcode PlayerPokemon} that should learn the grafted move
+   * @returns always `true`
+   */
+  override apply(playerPokemon: PlayerPokemon): boolean {
+    globalScene.phaseManager.unshiftNew(
+      "LearnMovePhase",
+      globalScene.getPlayerParty().indexOf(playerPokemon),
+      this.type.moveId,
+      LearnMoveType.GRAFT,
+    );
+
+    return true;
+  }
+}
+
+/**
+ * GRAFTED: Modifier used for grafting an ability, type, nature or base stat piece onto a Pokemon.
+ */
+export class GraftPieceModifier extends ConsumablePokemonModifier {
+  declare public type: GraftPieceModifierType;
+
+  /** For type pieces, the type slot the new type goes in */
+  private readonly typeSlot: number;
+
+  constructor(type: ModifierType, pokemonId: number, typeSlot = 1) {
+    super(type, pokemonId);
+
+    this.typeSlot = typeSlot;
+  }
+
+  /**
+   * Applies {@linkcode GraftPieceModifier}
+   * @param playerPokemon - The {@linkcode PlayerPokemon} the piece is grafted onto
+   * @returns always `true`
+   */
+  override apply(playerPokemon: PlayerPokemon): boolean {
+    applyGraftPiece(this.type.piece, playerPokemon, this.typeSlot);
+    return true;
+  }
+}
+
+/**
+ * GRAFTED: Modifier used for breaking a party Pokemon down with a Graft Splicer.
+ * The Pokemon leaves the party, and its pieces are offered to the rest of the party.
+ */
+export class GraftSplicerModifier extends ConsumablePokemonModifier {
+  /**
+   * Applies {@linkcode GraftSplicerModifier}
+   * @param playerPokemon - The {@linkcode PlayerPokemon} to break down
+   * @returns always `true`
+   */
+  override apply(playerPokemon: PlayerPokemon): boolean {
+    const party = globalScene.getPlayerParty();
+    const partyMemberIndex = party.indexOf(playerPokemon);
+    if (partyMemberIndex === -1) {
+      return false;
+    }
+
+    const pieces = getGraftPieces(playerPokemon);
+    const pokemonName = getPokemonNameWithAffix(playerPokemon, false);
+
+    globalScene.removePartyMemberModifiers(partyMemberIndex);
+    party.splice(partyMemberIndex, 1);
+    playerPokemon.destroy();
+    globalScene.updateModifiers(true, true);
+
+    globalScene.phaseManager.queueMessage(i18next.t("graft:spliced", { pokemonName }), { prompt: true });
+    globalScene.phaseManager.unshiftNew("SelectModifierPhase", 0, undefined, {
+      graft: { pieces, multi: true },
+      rerollMultiplier: -1,
+    });
 
     return true;
   }

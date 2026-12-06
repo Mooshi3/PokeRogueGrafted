@@ -35,7 +35,9 @@ export class BallUiHandler extends UiHandler {
       optionsTextContent += `${pb > 0 ? "\n" : ""}${getPokeballName(pb)}`;
     }
     const pokeballCounts = Object.values(globalScene.pokeballCounts);
-    this.optionsText = addTextObject(0, 0, optionsTextContent, TextStyle.WINDOW, { maxLines: 6 });
+    this.optionsText = addTextObject(0, 0, optionsTextContent, TextStyle.WINDOW, {
+      maxLines: pokeballCounts.length + 1,
+    });
     this.cancelText = addTextObject(0, 0, i18next.t("commandUiHandler:ballCancel"), TextStyle.WINDOW);
     this.countsText = addTextObject(0, 0, pokeballCounts.map(count => `×${count}`).join("\n"), TextStyle.WINDOW, {
       align: "right",
@@ -46,7 +48,7 @@ export class BallUiHandler extends UiHandler {
       .setVisible(false);
     ui.add(this.pokeballSelectContainer);
 
-    this.pokeballSelectBg = addWindow(0, 0, 0, 32 + 480 * this.scale) //
+    this.pokeballSelectBg = addWindow(0, 0, 0, 32 + 96 * pokeballCounts.length * this.scale) //
       .setOrigin(0, 1);
     for (let pb = 0; pb < Object.keys(globalScene.pokeballCounts).length; pb++) {
       const ballImage = globalScene.add
@@ -145,7 +147,10 @@ export class BallUiHandler extends UiHandler {
       this.optionsText.displayWidth + 4 + this.countsText.displayWidth,
       this.cancelText.displayWidth,
     );
-    this.pokeballSelectBg.setSize(50 + contentWidth, 32 + 480 * this.scale);
+    this.pokeballSelectBg.setSize(
+      50 + contentWidth,
+      32 + 96 * Object.keys(globalScene.pokeballCounts).length * this.scale,
+    );
     this.pokeballSelectContainer.setX(globalScene.scaledCanvas.width - 51 - contentWidth);
     this.countsText.setPositionRelative(this.pokeballSelectBg, 36 + this.optionsText.displayWidth + 4, 9);
   }

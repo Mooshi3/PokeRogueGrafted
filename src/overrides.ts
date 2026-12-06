@@ -144,6 +144,7 @@ class DefaultOverrides {
       [PokeballType.ULTRA_BALL]: 0,
       [PokeballType.ROGUE_BALL]: 0,
       [PokeballType.MASTER_BALL]: 0,
+      [PokeballType.GRAFT_BALL]: 0,
     },
   };
   /** Forces an item to be UNLOCKED */

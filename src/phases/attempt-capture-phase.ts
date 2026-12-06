@@ -5,6 +5,7 @@ import { globalScene } from "#app/global-scene";
 import { IS_TEST, isBeta, isDev } from "#constants/app-constants";
 import { SubstituteTag } from "#data/battler-tags";
 import { Gender } from "#data/gender";
+import { getGraftPieces, pickGraftPieces } from "#data/graft";
 import {
   doPokeballBounceAnim,
   getCriticalCaptureChance,
@@ -16,7 +17,7 @@ import { getStatusEffectCatchRateMultiplier } from "#data/status-effect";
 import { BattlerIndex } from "#enums/battler-index";
 import { ChallengeType } from "#enums/challenge-type";
 import { PartyUiMode } from "#enums/party-ui-mode";
-import type { PokeballType } from "#enums/pokeball";
+import { PokeballType } from "#enums/pokeball";
 import { StatusEffect } from "#enums/status-effect";
 import { UiMode } from "#enums/ui-mode";
 import type { EnemyPokemon } from "#field/pokemon";
@@ -196,7 +197,11 @@ export class AttemptCapturePhase extends PokemonPhase {
                   }
                 },
                 onComplete: () => {
-                  this.catch();
+                  if (this.pokeballType === PokeballType.GRAFT_BALL) {
+                    this.harvest();
+                  } else {
+                    this.catch();
+                  }
                 },
               });
             };
@@ -411,6 +416,43 @@ export class AttemptCapturePhase extends PokemonPhase {
 
     const i18nKey = addStatus.value ? "battle:pokemonCaught" : "battle:pokemonCaughtButChallenge";
     ui.showText(i18next.t(i18nKey, { pokemonName: pokemon.name }), { callback, prompt: true });
+  }
+
+  /**
+   * GRAFTED: A Graft Ball doesn't catch the Pokemon: it is broken down,
+   * and one of a few of its pieces can be grafted onto a party member right away.
+   */
+  private harvest(): void {
+    const { phaseManager, pokemonInfoContainer, ui } = globalScene;
+    const pokemon = this.getPokemon() as EnemyPokemon;
+
+    const pieces = pickGraftPieces(getGraftPieces(pokemon));
+
+    pokemonInfoContainer.show(pokemon, true);
+
+    ui.showText(i18next.t("graft:harvested", { pokemonName: pokemon.name }), {
+      callback: () => {
+        pokemon.hideInfo().then(() => {
+          globalScene.addFaintedEnemyScore(pokemon);
+          pokemon.hp = 0;
+          pokemon.doSetStatus(StatusEffect.FAINT);
+          globalScene.clearEnemyHeldItemModifiers();
+          pokemon.leaveField(true, true, true);
+
+          if (pieces.length > 0) {
+            phaseManager.unshiftNew("SelectModifierPhase", 0, undefined, {
+              graft: { pieces, multi: false },
+              rerollMultiplier: -1,
+            });
+          }
+          phaseManager.unshiftNew("VictoryPhase", this.battlerIndex);
+          pokemonInfoContainer.hide();
+          this.removePb();
+          this.end();
+        });
+      },
+      prompt: true,
+    });
   }
 
   removePb() {

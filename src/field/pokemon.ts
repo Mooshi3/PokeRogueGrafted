@@ -1610,13 +1610,20 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
     }
   }
 
-  calculateBaseStats(): number[] {
+  /**
+   * Calculate this Pokemon's base stats from its species, fusion, grafts and held items.
+   * @param ignoreHeldItems - (GRAFTED) Whether to leave out the changes from held items; default `false`
+   * @returns The base stats, indexed by permanent {@linkcode Stat}
+   */
+  calculateBaseStats(ignoreHeldItems = false): number[] {
     const baseStats = this.getSpeciesForm(true).baseStats.slice(0);
     applyChallenges(ChallengeType.FLIP_STAT, this, baseStats);
-    // Shuckle Juice
-    globalScene.applyModifiers(PokemonBaseStatTotalModifier, this.isPlayer(), this, baseStats);
-    // Old Gateau
-    globalScene.applyModifiers(PokemonBaseStatFlatModifier, this.isPlayer(), this, baseStats);
+    if (!ignoreHeldItems) {
+      // Shuckle Juice
+      globalScene.applyModifiers(PokemonBaseStatTotalModifier, this.isPlayer(), this, baseStats);
+      // Old Gateau
+      globalScene.applyModifiers(PokemonBaseStatFlatModifier, this.isPlayer(), this, baseStats);
+    }
     if (this.isFusion()) {
       const fusionBaseStats = this.getFusionSpeciesForm(true).baseStats.slice(0);
       applyChallenges(ChallengeType.FLIP_STAT, this, fusionBaseStats);
@@ -1629,8 +1636,17 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
         baseStats[s] = Math.ceil(baseStats[s] / 2);
       }
     }
-    // Vitamins
-    globalScene.applyModifiers(BaseStatModifier, this.isPlayer(), this, baseStats);
+    // GRAFTED: a grafted base stat replaces the species' (and fusion's) own; vitamins still stack on top
+    const graftStats = this.customPokemonData.graftStats;
+    for (const s of PERMANENT_STATS) {
+      if (graftStats[s] != null && graftStats[s] >= 0) {
+        baseStats[s] = graftStats[s];
+      }
+    }
+    if (!ignoreHeldItems) {
+      // Vitamins
+      globalScene.applyModifiers(BaseStatModifier, this.isPlayer(), this, baseStats);
+    }
 
     return baseStats;
   }
@@ -2147,7 +2163,10 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
       }
     }
 
-    return [firstType, secondType ?? PokemonType.UNKNOWN];
+    // GRAFTED: a grafted type slot replaces whatever the species, form or fusion put there
+    const [graftType1, graftType2] = this.customPokemonData.graftTypes;
+
+    return [graftType1 ?? firstType, graftType2 ?? secondType ?? PokemonType.UNKNOWN];
   }
 
   /**
@@ -2205,6 +2224,10 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
     }
     if (activeOverrides.ENEMY_ABILITY_OVERRIDE && this.isEnemy()) {
       return allAbilities[activeOverrides.ENEMY_ABILITY_OVERRIDE];
+    }
+    // GRAFTED: a grafted ability replaces the species' (and a fusion's) own ability
+    if (this.customPokemonData.graftAbility != null && this.customPokemonData.graftAbility !== -1) {
+      return allAbilities[this.customPokemonData.graftAbility];
     }
     if (this.isFusion()) {
       if (this.fusionCustomPokemonData?.ability != null && this.fusionCustomPokemonData.ability !== -1) {

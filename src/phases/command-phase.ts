@@ -420,7 +420,9 @@ export class CommandPhase extends FieldPhase {
     const isFinalBoss = globalScene.gameMode.isBattleClassicFinalBoss(globalScene.currentBattle.waveIndex);
     const isCatchableDailyBoss = isDailyFinalBoss() && (getDailyEventSeedBoss()?.catchable ?? false);
 
-    const numBallTypes = 5;
+    // GRAFTED: the Graft Ball sits after the Master Ball, but follows the rules of an ordinary ball
+    const numBallTypes = 6;
+    const isMasterBall = cursor === PokeballType.MASTER_BALL;
     if (cursor < numBallTypes) {
       const targetPokemon = globalScene.getEnemyPokemon(false);
       if (
@@ -430,15 +432,12 @@ export class CommandPhase extends FieldPhase {
       ) {
         // When facing the final boss, it must be weakened unless a Master Ball is used AND no challenges are active.
         // The message is customized for the final boss.
-        if (
-          isFinalBoss
-          && (cursor < PokeballType.MASTER_BALL || (cursor === PokeballType.MASTER_BALL && isChallengeActive))
-        ) {
+        if (isFinalBoss && (!isMasterBall || isChallengeActive)) {
           this.queueShowText("battle:noPokeballForceFinalBossCatchable");
           return false;
         }
         // When facing any other boss, Master Ball can always be used, and we use the standard message.
-        if (isCatchableDailyBoss || cursor < PokeballType.MASTER_BALL) {
+        if (isCatchableDailyBoss || !isMasterBall) {
           this.queueShowText("battle:noPokeballStrong");
           return false;
         }

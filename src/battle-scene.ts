@@ -5,6 +5,7 @@ import {
   ANTI_VARIANCE_WEIGHT_MODIFIER,
   AVERAGE_ENCOUNTERS_PER_RUN_TARGET,
   BASE_MYSTERY_ENCOUNTER_SPAWN_WEIGHT,
+  GRAFT_BALL_START_COUNT,
   MYSTERY_ENCOUNTER_SPAWN_MAX_WEIGHT,
 } from "#app/constants";
 import { eventBus } from "#app/event-bus";
@@ -101,6 +102,7 @@ import {
 import { MysteryEncounter } from "#mystery-encounters/mystery-encounter";
 import { allMysteryEncounters, mysteryEncountersByBiome } from "#mystery-encounters/mystery-encounter-biomes";
 import { MysteryEncounterSaveData } from "#mystery-encounters/mystery-encounter-save-data";
+import { initGraftTextures } from "#sprites/graft-textures";
 import { expSpriteKeys } from "#sprites/sprite-keys";
 import { hasExpSprite } from "#sprites/sprite-utils";
 import type { Variant } from "#sprites/variant";
@@ -420,6 +422,9 @@ export class BattleScene extends SceneBase {
       this.renderer.renderNodes.addNode(FieldSpriteSubmitter.NAME, this.fieldSpriteSubmitter);
       this.fieldSpriteBatchHandler = new FieldSpriteBatchHandler(this.renderer.renderNodes);
       this.renderer.renderNodes.addNode(FieldSpriteBatchHandler.NAME, this.fieldSpriteBatchHandler);
+
+      // GRAFTED: the graft items' sprites are recolors made here, once the atlases are loaded
+      initGraftTextures(this);
     }
 
     this.launchBattle();
@@ -1142,6 +1147,8 @@ export class BattleScene extends SceneBase {
           .map(t => [t, 0]),
       );
       this.pokeballCounts[PokeballType.POKEBALL] = 5;
+      // GRAFTED: every run starts with a few Graft Balls
+      this.pokeballCounts[PokeballType.GRAFT_BALL] = GRAFT_BALL_START_COUNT;
     }
 
     this.modifiers = [];

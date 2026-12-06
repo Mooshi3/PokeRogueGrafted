@@ -1,5 +1,6 @@
 import { timedEventManager } from "#app/global-event-manager";
 import { namespaceMap } from "#app/i18n-namespace-map";
+import { graftLocaleEn } from "#data/graft-locale";
 import { SUPPORTED_LANGUAGES } from "#system/supported-languages";
 import { getCachedUrl } from "#utils/fetch-utils";
 import { toKebabCase } from "#utils/strings";
@@ -232,6 +233,9 @@ await i18next
       await initFonts(localStorage.getItem("prLang") ?? undefined);
     },
   );
+
+// GRAFTED: the graft system's text is bundled with the code instead of the `locales` submodule
+i18next.addResourceBundle("en", "graft", graftLocaleEn, true, true);
 
 // #endregion Init
 

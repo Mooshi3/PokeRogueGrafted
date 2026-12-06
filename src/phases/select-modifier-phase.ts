@@ -1,24 +1,31 @@
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { activeOverrides } from "#app/overrides";
+import type { GraftPiece } from "#data/graft";
+import { getGraftTypeSlots, isSameGraftPiece } from "#data/graft";
+import { GraftKind } from "#enums/graft-kind";
 import { ModifierPoolType } from "#enums/modifier-pool-type";
 import type { ModifierTier } from "#enums/modifier-tier";
 import { PartyUiMode } from "#enums/party-ui-mode";
 import { UiMode } from "#enums/ui-mode";
-import type { Modifier } from "#modifiers/modifier";
+import type { ConsumablePokemonModifier, Modifier } from "#modifiers/modifier";
 import {
   ExtraModifierModifier,
   HealShopCostModifier,
   PokemonHeldItemModifier,
   TempExtraModifierModifier,
 } from "#modifiers/modifier";
-import type { CustomModifierSettings, ModifierType, ModifierTypeOption } from "#modifiers/modifier-type";
+import type { CustomModifierSettings, GraftSelectSettings, ModifierType } from "#modifiers/modifier-type";
 import {
   EvolutionItemModifierType,
   FormChangeItemModifierType,
   FusePokemonModifierType,
+  GraftPieceModifierType,
+  getGraftPieceModifierType,
   getPlayerModifierTypeOptions,
   getPlayerShopModifierTypeOptionsForWave,
+  isGraftPieceModifierType,
+  ModifierTypeOption,
   PokemonModifierType,
   PokemonMoveModifierType,
   PokemonPpRestoreModifierType,
@@ -28,11 +35,12 @@ import {
   TmModifierType,
 } from "#modifiers/modifier-type";
 import { BattlePhase } from "#phases/battle-phase";
-import type { ConfirmModeConfig } from "#types/ui-types";
+import type { ConfirmModeConfig, OptionSelectItem } from "#types/ui-types";
 import type { ModifierSelectUiHandler } from "#ui/modifier-select-ui-handler";
 import { SHOP_OPTIONS_ROW_LIMIT } from "#ui/modifier-select-ui-handler";
 import { PartyOption, PartyUiHandler } from "#ui/party-ui-handler";
 import { NumberHolder } from "#utils/common";
+import { getPokemonTypeLocaleKey } from "#utils/i18n";
 import i18next from "i18next";
 
 export type ModifierSelectCallback = (rowCursor: number, cursor: number) => boolean;
@@ -45,6 +53,11 @@ export class SelectModifierPhase extends BattlePhase {
   private readonly isCopy: boolean;
 
   private typeOptions: ModifierTypeOption[];
+
+  /** GRAFTED: The pieces still on offer, when this screen is a choice of graft pieces */
+  private graftPieces: GraftPiece[] = [];
+  /** GRAFTED: The pieces shown in the shop rows after a splice, where any number of them can be grafted */
+  private graftShopOptions: ModifierTypeOption[] = [];
 
   constructor(
     rerollCount = 0,
@@ -65,6 +78,13 @@ export class SelectModifierPhase extends BattlePhase {
 
     if (!this.isPlayer()) {
       return false;
+    }
+
+    if (this.graft && !this.initGraftPieces(this.graft)) {
+      globalScene.ui.clearText();
+      globalScene.ui.setMode(UiMode.MESSAGE);
+      super.end();
+      return;
     }
 
     if (!this.rerollCount && !this.isCopy) {
@@ -148,10 +168,7 @@ export class SelectModifierPhase extends BattlePhase {
     cursor: number,
     modifierSelectCallback: ModifierSelectCallback,
   ): boolean {
-    const shopOptions = getPlayerShopModifierTypeOptionsForWave(
-      globalScene.currentBattle.waveIndex,
-      globalScene.getWaveMoneyAmount(1),
-    );
+    const shopOptions = this.getShopOptions(globalScene.getWaveMoneyAmount(1));
     const shopOption =
       shopOptions[
         rowCursor > 2 || shopOptions.length <= SHOP_OPTIONS_ROW_LIMIT ? cursor : cursor + SHOP_OPTIONS_ROW_LIMIT
@@ -179,6 +196,8 @@ export class SelectModifierPhase extends BattlePhase {
     if (modifierType instanceof PokemonModifierType) {
       if (modifierType instanceof FusePokemonModifierType) {
         this.openFusionMenu(modifierType, cost, modifierSelectCallback);
+      } else if (modifierType instanceof GraftPieceModifierType && modifierType.piece.kind === GraftKind.TYPE) {
+        this.openGraftTypeMenu(modifierType, cost, modifierSelectCallback);
       } else {
         this.openModifierMenu(modifierType, cost, modifierSelectCallback);
       }
@@ -272,6 +291,11 @@ export class SelectModifierPhase extends BattlePhase {
    * @param playSound - Whether the 'obtain modifier' sound should be played when adding the modifier.
    */
   private applyModifier(modifier: Modifier, cost = -1, playSound = false): void {
+    if (this.graft && isGraftPieceModifierType(modifier.type)) {
+      this.applyGraftPiece(modifier, modifier.type.piece);
+      return;
+    }
+
     const result = globalScene.addModifier(modifier, false, playSound, undefined, undefined, cost);
     // Queue a copy of this phase when applying a TM or Memory Mushroom.
     // If the player selects either of these, then escapes out of consuming them,
@@ -328,6 +352,151 @@ export class SelectModifierPhase extends BattlePhase {
       modifierType.selectFilter,
     );
   }
+
+  // #region Grafts
+
+  /** GRAFTED: The settings that turn this screen into a choice of graft pieces, if any */
+  private get graft(): GraftSelectSettings | undefined {
+    return this.customModifierSettings?.graft;
+  }
+
+  /**
+   * GRAFTED: Work out which pieces are still on offer.
+   * @param graft - The graft settings of this phase
+   * @returns Whether there is anything left to choose
+   */
+  private initGraftPieces(graft: GraftSelectSettings): boolean {
+    this.graftPieces = graft.pieces.slice();
+
+    // A move piece was handed to the `LearnMovePhase`: it is only used up if the Pokemon did learn the move
+    const pending = graft.pendingMove;
+    if (pending) {
+      const pokemon = globalScene.getPlayerParty().find(p => p.id === pending.pokemonId);
+      if (pokemon?.getMoveset(true).some(m => m.moveId === pending.piece.value)) {
+        this.graftPieces = graft.multi ? this.graftPieces.filter(p => !isSameGraftPiece(p, pending.piece)) : [];
+      }
+    }
+
+    this.graftShopOptions = graft.multi
+      ? this.graftPieces.map(piece => new ModifierTypeOption(getGraftPieceModifierType(piece), 0, 0))
+      : [];
+
+    return this.graftPieces.length > 0;
+  }
+
+  /**
+   * GRAFTED: Graft the chosen piece, then either end the selection or offer what is left.
+   * @param modifier - The modifier that grafts the piece
+   * @param piece - The piece being grafted
+   */
+  private applyGraftPiece(modifier: Modifier, piece: GraftPiece): void {
+    const graft = this.graft!;
+    globalScene.addModifier(modifier, false, true);
+
+    const isMove = piece.kind === GraftKind.MOVE;
+    // A move is only grafted once the `LearnMovePhase` (queued by the modifier) is over,
+    // so the same pieces are queued again and the next selection checks how it went.
+    const remaining = isMove ? this.graftPieces : this.graftPieces.filter(p => !isSameGraftPiece(p, piece));
+    if (isMove || (graft.multi && remaining.length > 0)) {
+      globalScene.phaseManager.unshiftNew(
+        "SelectModifierPhase",
+        0,
+        undefined,
+        {
+          graft: {
+            pieces: remaining,
+            multi: graft.multi,
+            pendingMove: isMove ? { pokemonId: (modifier as ConsumablePokemonModifier).pokemonId, piece } : undefined,
+          },
+          rerollMultiplier: -1,
+        },
+        true,
+      );
+    }
+
+    globalScene.ui.clearText();
+    globalScene.ui.setMode(UiMode.MESSAGE);
+    super.end();
+  }
+
+  /**
+   * GRAFTED: Opens the party menu for a type piece, then asks which of the Pokemon's types it replaces.
+   */
+  private openGraftTypeMenu(
+    modifierType: GraftPieceModifierType,
+    cost: number,
+    modifierSelectCallback: ModifierSelectCallback,
+  ): void {
+    const party = globalScene.getPlayerParty();
+    const pieceType = modifierType.piece.value;
+
+    globalScene.ui.setModeWithoutClear(
+      UiMode.PARTY,
+      PartyUiMode.MODIFIER,
+      -1,
+      (slotIndex: number, _option: PartyOption) => {
+        if (slotIndex >= 6) {
+          this.resetModifierSelect(modifierSelectCallback);
+          return;
+        }
+
+        const pokemon = party[slotIndex];
+        const typeSlots = getGraftTypeSlots(pokemon);
+        const options: OptionSelectItem[] = [];
+        typeSlots.forEach((slotType, typeSlot) => {
+          // Putting a type where the Pokemon already has it changes nothing
+          if (slotType === pieceType) {
+            return;
+          }
+          options.push({
+            label: slotType === null ? i18next.t("graft:typeSlotAdd") : i18next.t(getPokemonTypeLocaleKey(slotType)),
+            handler: () => {
+              globalScene.ui.revertMode();
+              this.applyModifier(modifierType.newModifier(pokemon, typeSlot)!, cost, true);
+              return true;
+            },
+          });
+        });
+        options.push({
+          label: i18next.t("menu:cancel"),
+          handler: () => {
+            this.resetModifierSelect(modifierSelectCallback);
+            return true;
+          },
+        });
+
+        globalScene.ui.setMode(UiMode.MODIFIER_SELECT, this.isPlayer()).then(() => {
+          globalScene.ui.showText(
+            i18next.t("graft:typeSlotQuestion", { typeName: i18next.t(getPokemonTypeLocaleKey(pieceType)) }),
+            { callback: () => globalScene.ui.setOverlayMode(UiMode.OPTION_SELECT, { options }) },
+          );
+        });
+      },
+      modifierType.selectFilter,
+    );
+  }
+
+  /**
+   * Get the options shown in the shop rows of the selection screen.
+   * @param baseCost - The base cost of the wave's shop items
+   * @returns The shop options; GRAFTED: after a splice, the pieces that can be grafted
+   */
+  public getShopOptions(baseCost: number): ModifierTypeOption[] {
+    if (this.graft) {
+      return this.graftShopOptions;
+    }
+    return getPlayerShopModifierTypeOptionsForWave(globalScene.currentBattle.waveIndex, baseCost);
+  }
+
+  /** Whether the selection screen has shop rows. */
+  public hasShop(): boolean {
+    if (this.graft) {
+      return this.graft.multi;
+    }
+    return globalScene.gameMode.getShopStatus();
+  }
+
+  // #endregion Grafts
 
   // Opens the party menu to apply one of various modifiers
   private openModifierMenu(
@@ -394,6 +563,10 @@ export class SelectModifierPhase extends BattlePhase {
     const modifierCountHolder = new NumberHolder(3);
     globalScene.applyModifiers(ExtraModifierModifier, true, modifierCountHolder);
     globalScene.applyModifiers(TempExtraModifierModifier, true, modifierCountHolder);
+
+    if (this.graft) {
+      return this.graft.multi ? 0 : this.graftPieces.length;
+    }
 
     // If custom modifiers are specified, overrides default item count
     if (this.customModifierSettings) {
@@ -473,6 +646,12 @@ export class SelectModifierPhase extends BattlePhase {
   }
 
   getModifierTypeOptions(modifierCount: number): ModifierTypeOption[] {
+    if (this.graft) {
+      // After a harvest, the pieces themselves are the rewards
+      return this.graft.multi
+        ? []
+        : this.graftPieces.map(piece => new ModifierTypeOption(getGraftPieceModifierType(piece), 0));
+    }
     return getPlayerModifierTypeOptions(
       modifierCount,
       globalScene.getPlayerParty(),

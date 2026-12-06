@@ -11,6 +11,14 @@ import { getBerryEffectDescription, getBerryName } from "#data/berry";
 import { getDailyEventSeedLuck } from "#data/daily-run";
 import { allMoves, modifierTypes } from "#data/data-lists";
 import { SpeciesFormChangeItemTrigger } from "#data/form-change-triggers";
+import type { GraftPiece } from "#data/graft";
+import {
+  canGraftPiece,
+  getGraftPieceDescription,
+  getGraftPieceIcon,
+  getGraftPieceName,
+  getGraftPieceTier,
+} from "#data/graft";
 import { getNatureName, getNatureStatMultiplier } from "#data/nature";
 import { getPokeballCatchMultiplier, getPokeballName } from "#data/pokeball";
 import { SpeciesFormChangeCondition } from "#data/pokemon-forms";
@@ -19,6 +27,7 @@ import { BattlerTagType } from "#enums/battler-tag-type";
 import { BerryType } from "#enums/berry-type";
 import { ChallengeType } from "#enums/challenge-type";
 import { FormChangeItem } from "#enums/form-change-item";
+import { GraftKind } from "#enums/graft-kind";
 import { ModifierPoolType } from "#enums/modifier-pool-type";
 import { ModifierTier } from "#enums/modifier-tier";
 import { MoveId } from "#enums/move-id";
@@ -64,6 +73,9 @@ import {
   FlinchChanceModifier,
   FusePokemonModifier,
   GigantamaxAccessModifier,
+  GraftMoveModifier,
+  GraftPieceModifier,
+  GraftSplicerModifier,
   HealingBoosterModifier,
   HealShopCostModifier,
   HiddenAbilityRateBoosterModifier,
@@ -324,6 +336,13 @@ export class AddPokeballModifierType extends ModifierType {
   }
 
   getDescription(): string {
+    if (this.pokeballType === PokeballType.GRAFT_BALL) {
+      return i18next.t("graft:graftBall.description", {
+        modifierCount: this.count,
+        pokeballName: getPokeballName(this.pokeballType),
+        pokeballAmount: `${globalScene.pokeballCounts[this.pokeballType]}`,
+      });
+    }
     return i18next.t("modifierType:ModifierType.AddPokeballModifierType.description", {
       modifierCount: this.count,
       pokeballName: getPokeballName(this.pokeballType),
@@ -1224,6 +1243,113 @@ export class FormChangeItemModifierType extends PokemonModifierType implements G
   }
 }
 
+/**
+ * GRAFTED: A graft piece carrying an ability, a type, a nature or a base stat.
+ * Pieces only appear on the selection screen after a harvest or a splice; they are never part of the reward pools.
+ * @see {@linkcode GraftMoveModifierType} for move pieces
+ */
+export class GraftPieceModifierType extends PokemonModifierType {
+  public readonly piece: GraftPiece;
+
+  constructor(piece: GraftPiece) {
+    super(
+      "",
+      getGraftPieceIcon(piece),
+      (_type, args) => new GraftPieceModifier(this, (args[0] as PlayerPokemon).id, args[1] as number | undefined),
+      (pokemon: PlayerPokemon) => (canGraftPiece(piece, pokemon) ? null : PartyUiHandler.NoEffectMessage),
+      "graft",
+    );
+
+    this.piece = piece;
+    this.setTier(getGraftPieceTier(piece));
+  }
+
+  get name(): string {
+    return getGraftPieceName(this.piece);
+  }
+
+  getDescription(): string {
+    return getGraftPieceDescription(this.piece);
+  }
+}
+
+/**
+ * GRAFTED: A graft piece carrying a move.
+ * It extends the TM type so that it shares the TM flow: the party screen, the move info box and forgetting a move.
+ * Unlike a TM, every Pokemon can learn the move.
+ */
+export class GraftMoveModifierType extends TmModifierType {
+  public readonly piece: GraftPiece;
+
+  constructor(piece: GraftPiece) {
+    super(piece.value);
+
+    this.piece = piece;
+    this.group = "graft";
+    this.newModifierFunc = (_type, args) => new GraftMoveModifier(this, (args[0] as PlayerPokemon).id);
+    this.selectFilter = (pokemon: PlayerPokemon) =>
+      canGraftPiece(piece, pokemon) ? null : PartyUiHandler.NoEffectMessage;
+    this.setTier(getGraftPieceTier(piece));
+  }
+
+  get name(): string {
+    return getGraftPieceName(this.piece);
+  }
+
+  getDescription(): string {
+    return i18next.t(
+      settings.display.enableMoveInfo ? "graft:piece.move.descriptionWithInfo" : "graft:piece.move.description",
+      { moveName: allMoves[this.moveId].name },
+    );
+  }
+}
+
+/** A modifier type that is a graft piece of either sort. */
+export type AnyGraftPieceModifierType = GraftPieceModifierType | GraftMoveModifierType;
+
+/**
+ * GRAFTED: Create the modifier type that grafts the given piece.
+ * @param piece - The piece to graft
+ * @returns The matching piece modifier type
+ */
+export function getGraftPieceModifierType(piece: GraftPiece): AnyGraftPieceModifierType {
+  return piece.kind === GraftKind.MOVE ? new GraftMoveModifierType(piece) : new GraftPieceModifierType(piece);
+}
+
+/** GRAFTED: Whether a modifier type is a graft piece. */
+export function isGraftPieceModifierType(type: ModifierType): type is AnyGraftPieceModifierType {
+  return type instanceof GraftPieceModifierType || type instanceof GraftMoveModifierType;
+}
+
+/**
+ * GRAFTED: The Graft Splicer breaks a party Pokemon down into its pieces, to graft onto the rest of the party.
+ */
+export class GraftSplicerModifierType extends PokemonModifierType {
+  constructor() {
+    super(
+      "",
+      "graft_splicer",
+      (_type, args) => new GraftSplicerModifier(this, (args[0] as PlayerPokemon).id),
+      (pokemon: PlayerPokemon) => {
+        // Someone has to be left to take the pieces and to keep battling
+        if (!globalScene.getPlayerParty().some(p => p !== pokemon && !p.isFainted())) {
+          return PartyUiHandler.NoEffectMessage;
+        }
+        return null;
+      },
+      "graft",
+    );
+  }
+
+  get name(): string {
+    return i18next.t("graft:graftSplicer.name");
+  }
+
+  getDescription(): string {
+    return i18next.t("graft:graftSplicer.description");
+  }
+}
+
 export class FusePokemonModifierType extends PokemonModifierType {
   constructor(localeKey: string, iconImage: string) {
     super(
@@ -1784,6 +1910,10 @@ const modifierTypeInitObj = Object.freeze({
   ULTRA_BALL: () => new AddPokeballModifierType("ub", PokeballType.ULTRA_BALL, 5),
   ROGUE_BALL: () => new AddPokeballModifierType("rb", PokeballType.ROGUE_BALL, 5),
   MASTER_BALL: () => new AddPokeballModifierType("mb", PokeballType.MASTER_BALL, 1),
+  /** GRAFTED */
+  GRAFT_BALL: () => new AddPokeballModifierType("graft_ball", PokeballType.GRAFT_BALL, 3),
+  /** GRAFTED */
+  GRAFT_SPLICER: () => new GraftSplicerModifierType(),
 
   RARE_CANDY: () => new PokemonLevelIncrementModifierType("modifierType:ModifierType.RARE_CANDY", "rare_candy"),
   RARER_CANDY: () => new AllPokemonLevelIncrementModifierType("modifierType:ModifierType.RARER_CANDY", "rarer_candy"),
@@ -2422,7 +2552,25 @@ export function regenerateModifierPoolThresholds(
   }
 }
 
+/** GRAFTED: Turns the reward screen into a choice of graft pieces. */
+export interface GraftSelectSettings {
+  /** The pieces on offer */
+  pieces: GraftPiece[];
+  /**
+   * `false` (a harvest): the pieces are the rewards, and only one can be grafted. \
+   * `true` (a splice): the pieces fill the shop rows, and any number of them can be grafted.
+   */
+  multi: boolean;
+  /**
+   * A move piece that was just handed to the `LearnMovePhase`.
+   * If the Pokemon did learn the move, the piece is used up; otherwise it is offered again.
+   */
+  pendingMove?: { pokemonId: number; piece: GraftPiece } | undefined;
+}
+
 export interface CustomModifierSettings {
+  /** GRAFTED: If specified, the screen offers graft pieces instead of items, and the other settings are ignored. */
+  graft?: GraftSelectSettings;
   /** If specified, will override the next X items to be the specified tier. These can upgrade with luck. */
   guaranteedModifierTiers?: ModifierTier[];
   /** If specified, will override the first X items to be specific modifier options (these should be pre-genned). */

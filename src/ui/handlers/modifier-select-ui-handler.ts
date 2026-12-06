@@ -11,7 +11,11 @@ import { ShopCursorTarget } from "#enums/shop-cursor-target";
 import { TextStyle } from "#enums/text-style";
 import { HealShopCostModifier, LockModifierTiersModifier, PokemonHeldItemModifier } from "#modifiers/modifier";
 import type { ModifierTypeOption } from "#modifiers/modifier-type";
-import { getPlayerShopModifierTypeOptionsForWave, TmModifierType } from "#modifiers/modifier-type";
+import {
+  getPlayerShopModifierTypeOptionsForWave,
+  isGraftPieceModifierType,
+  TmModifierType,
+} from "#modifiers/modifier-type";
 import type { ModifierSelectCallback } from "#phases/select-modifier-phase";
 import { AwaitableUiHandler } from "#ui/awaitable-ui-handler";
 import { MoveInfoOverlay } from "#ui/move-info-overlay";
@@ -201,11 +205,15 @@ export class ModifierSelectUiHandler extends AwaitableUiHandler {
     this.updateRerollCostText();
 
     const typeOptions = args[1] as ModifierTypeOption[];
-    const hasShop = globalScene.gameMode.getShopStatus();
+    // GRAFTED: the phase decides what the shop rows hold (the wave's shop, or graft pieces after a splice)
+    const currentPhase = globalScene.phaseManager.getCurrentPhase();
+    const selectPhase = currentPhase?.is("SelectModifierPhase") ? currentPhase : null;
+    const hasShop = selectPhase ? selectPhase.hasShop() : globalScene.gameMode.getShopStatus();
     const baseShopCost = new NumberHolder(globalScene.getWaveMoneyAmount(1));
     globalScene.applyModifier(HealShopCostModifier, true, baseShopCost);
     const shopTypeOptions = hasShop
-      ? getPlayerShopModifierTypeOptionsForWave(globalScene.currentBattle.waveIndex, baseShopCost.value)
+      ? (selectPhase?.getShopOptions(baseShopCost.value)
+        ?? getPlayerShopModifierTypeOptionsForWave(globalScene.currentBattle.waveIndex, baseShopCost.value))
       : [];
     const optionsYOffset =
       shopTypeOptions.length > SHOP_OPTIONS_ROW_LIMIT ? -SINGLE_SHOP_ROW_YOFFSET : -DOUBLE_SHOP_ROW_YOFFSET;
@@ -1057,6 +1065,11 @@ class ModifierOption extends Phaser.GameObjects.Container {
   }
 
   updateCostText(): void {
+    // GRAFTED: graft pieces aren't bought
+    if (isGraftPieceModifierType(this.modifierTypeOption.type)) {
+      this.itemCostText.setText("");
+      return;
+    }
     const cost = activeOverrides.WAIVE_ROLL_FEE_OVERRIDE ? 0 : this.modifierTypeOption.cost;
     const textStyle = cost <= globalScene.money ? TextStyle.MONEY : TextStyle.PARTY_RED;
 

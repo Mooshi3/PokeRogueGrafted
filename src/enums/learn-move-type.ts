@@ -5,4 +5,6 @@ export enum LearnMoveType {
   MEMORY,
   /** For learning a move via TM */
   TM,
+  /** GRAFTED: For learning a move via a graft piece; relearnable like a TM move */
+  GRAFT,
 }

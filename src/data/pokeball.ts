@@ -18,6 +18,8 @@ export function getPokeballAtlasKey(type: PokeballType): string {
       return "rb";
     case PokeballType.MASTER_BALL:
       return "mb";
+    case PokeballType.GRAFT_BALL:
+      return "gfb";
     case PokeballType.LUXURY_BALL:
       return "lb";
   }
@@ -41,6 +43,9 @@ export function getPokeballName(type: PokeballType): string {
     case PokeballType.MASTER_BALL:
       ret = i18next.t("pokeball:masterBall");
       break;
+    case PokeballType.GRAFT_BALL:
+      ret = "Graft Ball";
+      break;
     case PokeballType.LUXURY_BALL:
       ret = i18next.t("pokeball:luxuryBall");
       break;
@@ -60,6 +65,8 @@ export function getPokeballCatchMultiplier(type: PokeballType): number {
       return 3;
     case PokeballType.MASTER_BALL:
       return -1;
+    case PokeballType.GRAFT_BALL:
+      return 1.5;
     case PokeballType.LUXURY_BALL:
       return 1;
   }
@@ -77,6 +84,8 @@ export function getPokeballTintColor(type: PokeballType): number {
       return 0xd52929;
     case PokeballType.MASTER_BALL:
       return 0xa441bd;
+    case PokeballType.GRAFT_BALL:
+      return 0x62c462;
     case PokeballType.LUXURY_BALL:
       return 0xffde6a;
   }
