@@ -5,3 +5,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 * -crlf
+
+# Batch files need Windows line endings
+*.bat text eol=crlf
