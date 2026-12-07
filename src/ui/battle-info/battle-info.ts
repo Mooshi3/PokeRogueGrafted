@@ -1,7 +1,7 @@
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
 import { Gender, getGenderColor, getGenderSymbol } from "#data/gender";
-import { getGraftSummary } from "#data/graft";
+import { getGraftSummary, hasGrafts } from "#data/graft";
 import { getTypeRgb } from "#data/type";
 import { PokemonType } from "#enums/pokemon-type";
 import { Stat } from "#enums/stat";
@@ -322,7 +322,7 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
           + (this.splicedIcon.visible ? this.splicedIcon.displayWidth + 1 : 0),
         2.5,
       )
-      .setVisible(pokemon.customPokemonData.hasGrafts())
+      .setVisible(hasGrafts(pokemon))
       // Drawn over the menus: the list is long enough to reach the command window
       .on("pointerover", () => globalScene.ui.showTooltip(i18next.t("graft:grafts"), getGraftSummary(pokemon), true))
       .on("pointerout", () => globalScene.ui.hideTooltip());
@@ -629,10 +629,10 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
     const isFusion = pokemon.isFusion(true);
 
     // GRAFTED: a graft can be added between waves, without the name or Tera type changing
-    const hasGrafts = pokemon.customPokemonData.hasGrafts();
+    const isGrafted = hasGrafts(pokemon);
 
-    if (nameUpdated || teraTypeUpdated || hasGrafts !== this.graftIcon.visible) {
-      this.updateIconDisplay(isFusion, hasGrafts);
+    if (nameUpdated || teraTypeUpdated || isGrafted !== this.graftIcon.visible) {
+      this.updateIconDisplay(isFusion, isGrafted);
     }
 
     this.updateStatusIcon(pokemon);

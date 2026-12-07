@@ -4,7 +4,7 @@ import { GREAT_TIER_TM_LEVEL_REQUIREMENT, ULTRA_TIER_TM_LEVEL_REQUIREMENT } from
 import { tmPoolTiers } from "#balance/tm-pool-tiers";
 import { isDailyFinalBoss } from "#data/daily-seed-utils";
 import { allAbilities, allMoves } from "#data/data-lists";
-import { applyGraftPiece, canGraftPiece, type GraftPiece, getGraftTypeSlots } from "#data/graft";
+import { applyGraftPiece, canGraftPiece, type GraftPiece, getGraftTypeSlots, recordGraftMove } from "#data/graft";
 import type { PokemonSpecies } from "#data/pokemon-species";
 import { AbilityId } from "#enums/ability-id";
 import { BattleType } from "#enums/battle-type";
@@ -246,6 +246,7 @@ function graftEnemyMove(enemy: EnemyPokemon, moveId: MoveId): void {
     index = moveset.length - 1;
   }
   enemy.moveset[index] = new PokemonMove(moveId);
+  recordGraftMove(enemy, moveId);
 }
 
 /**

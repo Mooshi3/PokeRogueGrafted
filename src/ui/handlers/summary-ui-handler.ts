@@ -6,7 +6,7 @@ import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { getStarterValueFriendshipCap } from "#balance/starters";
 import { getLevelRelExp, getLevelTotalExp } from "#data/exp";
 import { getGenderColor, getGenderSymbol } from "#data/gender";
-import type { GraftPiece } from "#data/graft";
+import { type GraftPiece, getGraftedMoves } from "#data/graft";
 import { getNatureName, getNatureStatMultiplier } from "#data/nature";
 import { getPokeballAtlasKey } from "#data/pokeball";
 import { getTypeRgb } from "#data/type";
@@ -1381,6 +1381,7 @@ export class SummaryUiHandler extends UiHandler {
         this.moveRowsContainer = globalScene.add.container(0, 0);
         this.movesContainer.add(this.moveRowsContainer);
 
+        const graftedMoveIds = this.pokemon ? getGraftedMoves(this.pokemon).map(move => move.moveId) : [];
         for (let m = 0; m < 4; m++) {
           const move: PokemonMove | null =
             this.pokemon && this.pokemon.moveset.length > m ? this.pokemon?.moveset[m] : null;
@@ -1395,7 +1396,13 @@ export class SummaryUiHandler extends UiHandler {
             moveRowContainer.add(typeIcon);
           }
 
-          const moveText = addTextObject(35, 0, move ? move.getName() : "-", TextStyle.SUMMARY);
+          // GRAFTED: a grafted move is shown in green
+          const moveText = addTextObject(
+            35,
+            0,
+            move ? move.getName() : "-",
+            move && graftedMoveIds.includes(move.moveId) ? TextStyle.SUMMARY_GREEN : TextStyle.SUMMARY,
+          );
           moveText.setOrigin(0, 1);
           moveRowContainer.add(moveText);
 

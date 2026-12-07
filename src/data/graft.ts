@@ -10,6 +10,7 @@ import type { Nature } from "#enums/nature";
 import { PokemonType, type RegularPokemonType } from "#enums/pokemon-type";
 import { getShortenedStatKey, getStatKey, PERMANENT_STATS, type PermanentStat, Stat } from "#enums/stat";
 import type { Pokemon } from "#field/pokemon";
+import type { PokemonMove } from "#moves/pokemon-move";
 import { refreshGraftPalette } from "#sprites/graft-palette";
 import { randSeedShuffle } from "#utils/common";
 import { getPokemonTypeLocaleKey } from "#utils/i18n";
@@ -319,9 +320,36 @@ export function getGraftPieceComparison(piece: GraftPiece, pokemon: Pokemon): st
   }
 }
 
+/** The moves grafted onto a Pokemon that it still knows. */
+export function getGraftedMoves(pokemon: Pokemon): PokemonMove[] {
+  const { graftMoves } = pokemon.customPokemonData;
+  if (graftMoves.length === 0) {
+    return [];
+  }
+  return pokemon.getMoveset(true).filter(move => graftMoves.includes(move.moveId));
+}
+
+/** Whether a Pokemon has any graft: an ability, a type, a nature, a base stat, or a move it still knows. */
+export function hasGrafts(pokemon: Pokemon): boolean {
+  return pokemon.customPokemonData.hasGrafts() || getGraftedMoves(pokemon).length > 0;
+}
+
 /**
- * List a Pokemon's grafted ability, types, nature and base stats, one per line.
- * Grafted moves aren't listed: once learned they are ordinary moves.
+ * Remember that a move a Pokemon just learned was grafted, and show the graft icon.
+ * @param pokemon - The Pokemon that learned the move
+ * @param moveId - The grafted move
+ */
+export function recordGraftMove(pokemon: Pokemon, moveId: MoveId): void {
+  const { graftMoves } = pokemon.customPokemonData;
+  if (!graftMoves.includes(moveId)) {
+    graftMoves.push(moveId);
+  }
+  void pokemon.updateInfo(true);
+}
+
+/**
+ * List a Pokemon's grafts, one per line: ability, types, nature, base stats, then moves.
+ * An enemy's grafted move is `???` until it has used it, like the moves in its move list.
  */
 export function getGraftSummary(pokemon: Pokemon): string {
   const data = pokemon.customPokemonData;
@@ -341,6 +369,9 @@ export function getGraftSummary(pokemon: Pokemon): string {
     if (value != null && value >= 0) {
       lines.push(`${i18next.t(getShortenedStatKey(stat))} ${value}`);
     }
+  }
+  for (const move of getGraftedMoves(pokemon)) {
+    lines.push(pokemon.isEnemy() && move.ppUsed === 0 ? "???" : move.getName());
   }
   return lines.join("\n");
 }

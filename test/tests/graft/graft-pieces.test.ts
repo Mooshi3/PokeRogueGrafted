@@ -1,4 +1,14 @@
-import { applyGraftPiece, canGraftPiece, type GraftPiece, getGraftPieceComparison, getGraftPieces } from "#data/graft";
+import {
+  applyGraftPiece,
+  canGraftPiece,
+  type GraftPiece,
+  getGraftedMoves,
+  getGraftPieceComparison,
+  getGraftPieces,
+  getGraftSummary,
+  hasGrafts,
+  recordGraftMove,
+} from "#data/graft";
 import { AbilityId } from "#enums/ability-id";
 import { GraftKind } from "#enums/graft-kind";
 import { MoveId } from "#enums/move-id";
@@ -158,13 +168,50 @@ describe("Grafts - Pieces", () => {
     applyGraftPiece({ kind: GraftKind.ABILITY, value: AbilityId.INTIMIDATE }, bulbasaur);
     applyGraftPiece({ kind: GraftKind.TYPE, value: PokemonType.STEEL }, bulbasaur, 1);
     applyGraftPiece({ kind: GraftKind.STAT, value: 150, stat: Stat.SPD }, bulbasaur);
+    recordGraftMove(bulbasaur, MoveId.FLAMETHROWER);
 
     const data = new PokemonData(JSON.parse(JSON.stringify(new PokemonData(bulbasaur))));
 
     expect(data.customPokemonData.graftAbility).toBe(AbilityId.INTIMIDATE);
     expect(data.customPokemonData.graftTypes).toEqual([null, PokemonType.STEEL]);
     expect(data.customPokemonData.graftStats[Stat.SPD]).toBe(150);
+    expect(data.customPokemonData.graftMoves).toEqual([MoveId.FLAMETHROWER]);
     expect(data.customPokemonData.hasGrafts()).toBe(true);
+  });
+
+  it("should count a grafted move as a graft only while the Pokemon knows it", async () => {
+    // A moveset override rewrites the moveset every time it is read: give the Pokemon its moves directly
+    game.override.moveset([]);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const bulbasaur = game.field.getPlayerPokemon();
+    bulbasaur.setMove(0, MoveId.TACKLE);
+    expect(hasGrafts(bulbasaur)).toBe(false);
+
+    recordGraftMove(bulbasaur, MoveId.TACKLE);
+    expect(hasGrafts(bulbasaur)).toBe(true);
+    expect(getGraftedMoves(bulbasaur).map(move => move.moveId)).toEqual([MoveId.TACKLE]);
+    // Its owner sees the move's name whether or not it has been used
+    expect(getGraftSummary(bulbasaur)).toBe("Tackle");
+
+    // Forgetting the move takes the graft with it
+    bulbasaur.setMove(0, MoveId.HYPER_BEAM);
+    expect(hasGrafts(bulbasaur)).toBe(false);
+    expect(getGraftSummary(bulbasaur)).toBe("");
+  });
+
+  it("should hide an enemy's grafted move until it has used it", async () => {
+    // A moveset override rewrites the moveset every time it is read, losing the PP used
+    game.override.enemyMoveset([]);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const enemy = game.field.getEnemyPokemon();
+    const [move] = enemy.getMoveset(true);
+
+    recordGraftMove(enemy, move.moveId);
+    expect(hasGrafts(enemy)).toBe(true);
+    expect(getGraftSummary(enemy)).toBe("???");
+
+    move.usePp();
+    expect(getGraftSummary(enemy)).toBe(move.getName());
   });
   it("should say what a piece would replace on a Pokemon", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR);

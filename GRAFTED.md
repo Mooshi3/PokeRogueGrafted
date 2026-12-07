@@ -61,7 +61,12 @@ Pieces are never stored. They're offered on the reward screen and whatever isn't
 would replace: its ability, types or nature, or for a stat piece its base stat next to the piece's
 (`65 → 120`). The summary's Stats page has a third view after stats and IVs, **base stats** (grafted ones in
 green, with the total); opened from that party screen with a stat piece, it starts on that view with the
-piece next to the stat it would replace. Hovering the green graft icon in battle lists a Pokémon's grafts.
+piece next to the stat it would replace.
+
+**Seeing grafts.** A grafted Pokémon has a green icon next to its name in battle; hovering it lists the grafts
+(ability, types, nature, base stats, moves). An enemy's grafted move reads `???` until it has used it, like
+the moves in PokéRogue's own enemy move list. On the summary screen a grafted ability and grafted moves are
+green. A grafted move stops counting once the Pokémon forgets it.
 
 ## Graft Ball
 

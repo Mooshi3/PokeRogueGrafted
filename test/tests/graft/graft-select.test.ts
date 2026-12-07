@@ -1,6 +1,7 @@
 import type { BattleScene } from "#app/battle-scene";
 import { modifierTypes } from "#data/data-lists";
 import type { GraftPiece } from "#data/graft";
+import { getGraftSummary, hasGrafts } from "#data/graft";
 import { AbilityId } from "#enums/ability-id";
 import { Button } from "#enums/buttons";
 import { GraftKind } from "#enums/graft-kind";
@@ -158,6 +159,10 @@ describe("Grafts - Selection", () => {
 
     expect(magikarp.getMoveset().map(m => m.moveId)).toContain(MoveId.FLAMETHROWER);
     expect(magikarp.usedTMs).toContain(MoveId.FLAMETHROWER);
+    // The move is remembered as a graft, and listed by name for its owner
+    expect(magikarp.customPokemonData.graftMoves).toEqual([MoveId.FLAMETHROWER]);
+    expect(hasGrafts(magikarp)).toBe(true);
+    expect(getGraftSummary(magikarp)).toBe("Flamethrower");
   });
 
   it("should offer every piece of a spliced Pokemon and graft one of them", async () => {

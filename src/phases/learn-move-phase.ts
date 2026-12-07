@@ -6,6 +6,7 @@ import { activeOverrides } from "#app/overrides";
 import { initMoveAnim, loadMoveAnimAssets } from "#data/battle-anims";
 import { allMoves } from "#data/data-lists";
 import { SpeciesFormChangeMoveLearnedTrigger } from "#data/form-change-triggers";
+import { recordGraftMove } from "#data/graft";
 import { LearnMoveType } from "#enums/learn-move-type";
 import { MoveId } from "#enums/move-id";
 import { UiMode } from "#enums/ui-mode";
@@ -213,6 +214,9 @@ export class LearnMovePhase extends PlayerPartyMemberPokemonPhase {
     }
 
     pokemon.setMove(index, this.moveId);
+    if (this.learnMoveType === LearnMoveType.GRAFT) {
+      recordGraftMove(pokemon, this.moveId);
+    }
     await initMoveAnim(this.moveId);
     await loadMoveAnimAssets([this.moveId], true);
 

@@ -49,6 +49,8 @@ export class CustomPokemonData {
   public graftStats: number[];
   /** GRAFTED: Whether this Pokemon's {@linkcode nature} override came from a graft. */
   public graftNature: boolean;
+  /** GRAFTED: The moves grafted onto this Pokemon. One it no longer knows stops counting as a graft. */
+  public graftMoves: MoveId[];
 
   constructor(data?: CustomPokemonData | Partial<CustomPokemonData>) {
     this.spriteScale = data?.spriteScale ?? -1;
@@ -60,9 +62,10 @@ export class CustomPokemonData {
     this.graftTypes = data?.graftTypes?.slice(0, 2) ?? [];
     this.graftStats = data?.graftStats?.slice(0, 6) ?? [];
     this.graftNature = data?.graftNature ?? false;
+    this.graftMoves = data?.graftMoves?.slice() ?? [];
   }
 
-  /** GRAFTED: Whether this Pokemon has any graft at all. */
+  /** GRAFTED: Whether this Pokemon has an ability, type, nature or base stat graft (for moves, see `hasGrafts` in `#data/graft`). */
   public hasGrafts(): boolean {
     return (
       this.graftAbility !== -1
