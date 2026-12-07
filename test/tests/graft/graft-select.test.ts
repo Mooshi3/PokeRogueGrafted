@@ -77,6 +77,9 @@ describe("Grafts - Selection", () => {
   it("should offer pieces of a harvested Pokemon instead of catching it", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR);
     scene.pokeballCounts[PokeballType.GRAFT_BALL] = 3;
+    const dexEntry = scene.gameData.dexData[SpeciesId.MAGIKARP];
+    const dexBefore = { ivs: [...dexEntry.ivs], natureAttr: dexEntry.natureAttr };
+    const showCatchInfo = vi.spyOn(scene.pokemonInfoContainer, "show");
 
     game.doThrowPokeball(PokeballType.GRAFT_BALL);
     await game.phaseInterceptor.to("SelectModifierPhase");
@@ -89,6 +92,10 @@ describe("Grafts - Selection", () => {
     expect(handler.options.every(o => isGraftPieceModifierType(o.modifierTypeOption.type))).toBe(true);
     expect(handler.shopOptionsRows.flat()).toHaveLength(0);
     expect(scene.gameData.dexData[SpeciesId.MAGIKARP].caughtAttr).toBe(0n);
+    // Nothing is recorded for the starter, so the catch panel that marks IVs, ability and nature as new stays away
+    expect(dexEntry.ivs).toEqual(dexBefore.ivs);
+    expect(dexEntry.natureAttr).toBe(dexBefore.natureAttr);
+    expect(showCatchInfo).not.toHaveBeenCalled();
   });
 
   it("should graft the chosen piece onto the chosen party member", async () => {

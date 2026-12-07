@@ -423,13 +423,12 @@ export class AttemptCapturePhase extends PokemonPhase {
    * and one of a few of its pieces can be grafted onto a party member right away.
    */
   private harvest(): void {
-    const { phaseManager, pokemonInfoContainer, ui } = globalScene;
+    const { phaseManager, ui } = globalScene;
     const pokemon = this.getPokemon() as EnemyPokemon;
 
     const pieces = pickGraftPieces(getGraftPieces(pokemon));
 
-    pokemonInfoContainer.show(pokemon, true);
-
+    // No catch info panel: it marks IVs, ability and nature as new for the starter, and a harvest records none of it
     ui.showText(i18next.t("graft:harvested", { pokemonName: pokemon.name }), {
       callback: () => {
         pokemon.hideInfo().then(() => {
@@ -446,7 +445,6 @@ export class AttemptCapturePhase extends PokemonPhase {
             });
           }
           phaseManager.unshiftNew("VictoryPhase", this.battlerIndex);
-          pokemonInfoContainer.hide();
           this.removePb();
           this.end();
         });
