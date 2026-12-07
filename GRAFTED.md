@@ -99,8 +99,10 @@ message box, and steps aside while an ability bar or the arena flyout is on scre
 - Rolled when a wave's enemies are generated, the same way PokéRogue rolls enemy held items: one chance
   per 10 waves, each succeeding 1 in 18 (1 in 6 for bosses; 1 in 12 / 1 in 4 in Endless).
 - Guaranteed minimum: bosses and boss trainers (Gym Leaders, Elite Four, rivals...) get half their chances,
-  other trainers' Pokémon a quarter. So a wave-150 trainer Pokémon has at least 3 grafts, a boss at least 7.
-  Capped at 6 per Pokémon. **(open: all of these numbers)**
+  other trainers' Pokémon a quarter, capped at 6 per Pokémon. So a wave-150 trainer Pokémon has at least 3
+  grafts and a boss the full 6.
+- Played by Mooshi in Classic to level 130 (2026-12) with a 790-total Cinccino (four stat grafts): the
+  difficulty felt about the same as regular PokéRogue, so these numbers stay.
 - Each graft comes from a random Pokémon of the current biome and is never a downgrade:
   - Stat (5 in 11): only a base stat higher than the one it has.
   - Move (3 in 11): only an attack that does more for it than its weakest attack, which it replaces. Rated the
