@@ -2399,7 +2399,9 @@ export class PokedexPageUiHandler extends MessageUiHandler {
 
         this.setSpeciesDetails(species, {
           shiny: props.shiny,
-          formIndex: props.formIndex,
+          // GRAFTED: show the form the page is on (a Mega, a Gigantamax...), like its stats already do.
+          // A harvest isn't a catch, so most of the Pokedex stays uncaught.
+          formIndex: this.formIndex ?? props.formIndex,
           female: props.female,
           variant: props.variant,
         });

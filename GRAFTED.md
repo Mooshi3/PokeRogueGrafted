@@ -79,6 +79,8 @@ message box, and steps aside while an ability bar or the arena flyout is on scre
 - A successful throw harvests the Pokémon instead of catching it: 3 random pieces are offered, pick 1.
   At most 2 of the 3 are stats. **(open)**
 - A harvest doesn't count as a catch (no Pokédex entry, no starter unlock).
+- So most of the Pokédex stays uncaught. For a seen but uncaught species, its page shows the sprite and types
+  of the form it's on (a Mega, a Gigantamax); upstream showed that form's stats with the default form's sprite.
 - A run starts with none. "5x Graft Ball" is a Great-tier reward with the same weight as Great Balls:
   measured at wave 25, it's on about 1 reward screen in 12. **(open)**
 - The rival hands over 5 after each of the first two fights (waves 8 and 25, with the EXP Shares). Without
