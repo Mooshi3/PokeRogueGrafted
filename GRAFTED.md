@@ -119,6 +119,8 @@ message box, and steps aside while an ability bar or the arena flyout is on scre
 - The final boss (Classic and Daily) is never grafted. Mystery Encounter battles aren't either.
 - A grafted Pokémon shows a green splice icon next to its name in battle; hovering it lists the grafts.
   Its extra type shows on its type icons as usual. Catching it keeps its grafts, and harvesting it offers them.
+- A catch unlocks the Pokémon's own ability for the starter, never a grafted one (a graft is never the ability
+  it already had), and the catch panel names its own ability.
 
 ## Type recolor
 

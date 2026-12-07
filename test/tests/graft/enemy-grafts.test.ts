@@ -1,4 +1,6 @@
+import { allAbilities } from "#data/data-lists";
 import { applyGraftPiece } from "#data/graft";
+import { AbilityAttr } from "#enums/ability-attr";
 import { AbilityId } from "#enums/ability-id";
 import { BattleType } from "#enums/battle-type";
 import { BiomeId } from "#enums/biome-id";
@@ -131,5 +133,23 @@ describe("Grafts - Enemies", () => {
 
     expect(caught?.customPokemonData.graftAbility).toBe(AbilityId.INTIMIDATE);
     expect(caught?.getAbility().id).toBe(AbilityId.INTIMIDATE);
+  });
+
+  it("should unlock a caught Pokemon's own ability for the starter and show that one, not the grafted one", async () => {
+    game.override.enemySpecies(SpeciesId.TEDDIURSA).enemyLevel(5);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const { gameData, pokemonInfoContainer } = game.scene;
+    const teddiursa = game.field.getEnemyPokemon();
+    // Quick Feet, with one of Teddiursa's other abilities grafted over it
+    teddiursa.abilityIndex = 1;
+    applyGraftPiece({ kind: GraftKind.ABILITY, value: AbilityId.PICKUP }, teddiursa);
+    expect(teddiursa.getAbility().id).toBe(AbilityId.PICKUP);
+    gameData.starterData[SpeciesId.TEDDIURSA].abilityAttr = 0;
+
+    void pokemonInfoContainer.show(teddiursa, true);
+    expect(pokemonInfoContainer["pokemonAbilityText"].text).toBe(allAbilities[AbilityId.QUICK_FEET].name);
+
+    await gameData.setPokemonCaught(teddiursa, true, false, false);
+    expect(gameData.starterData[SpeciesId.TEDDIURSA].abilityAttr).toBe(AbilityAttr.ABILITY_2);
   });
 });

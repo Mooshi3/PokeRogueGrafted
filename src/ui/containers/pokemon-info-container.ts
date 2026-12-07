@@ -326,7 +326,8 @@ export class PokemonInfoContainer extends Phaser.GameObjects.Container {
       }
 
       const abilityTextStyle = pokemon.abilityIndex === 2 ? TextStyle.MONEY : TextStyle.WINDOW;
-      this.pokemonAbilityText.setText(pokemon.getAbility(true).name);
+      // GRAFTED: this panel shows what the Pokemon adds to the collection, and that's its own ability, not a grafted one
+      this.pokemonAbilityText.setText(pokemon.getAbility(true, true).name);
       this.pokemonAbilityText.setColor(getTextColor(abilityTextStyle, false));
       this.pokemonAbilityText.setShadowColor(getTextColor(abilityTextStyle, true));
 

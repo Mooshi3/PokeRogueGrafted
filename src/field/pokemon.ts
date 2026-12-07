@@ -2228,9 +2228,11 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
    * both of which check both ability slots and account for suppression.
    * @see {@linkcode hasAbility} and {@linkcode hasAbilityWithAttr} are the intended ways to check abilities in most cases
    * @param ignoreOverride - Whether to ignore any overrides caused by {@linkcode MoveId.TRANSFORM | Transform}; default `false`
+   * @param ignoreGrafts - (GRAFTED) Whether to look past a grafted ability to the Pokemon's own one,
+   * which is the one a catch unlocks for the starter; default `false`
    * @returns The non-passive {@linkcode Ability} of this Pokemon.
    */
-  public getAbility(ignoreOverride = false): Ability {
+  public getAbility(ignoreOverride = false, ignoreGrafts = false): Ability {
     if (!ignoreOverride && this.summonData.ability) {
       return allAbilities[this.summonData.ability];
     }
@@ -2241,12 +2243,16 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
       return allAbilities[activeOverrides.ENEMY_ABILITY_OVERRIDE];
     }
     // GRAFTED: a grafted ability replaces the species' (and a fusion's) own ability
-    if (this.customPokemonData.graftAbility != null && this.customPokemonData.graftAbility !== -1) {
+    if (!ignoreGrafts && this.customPokemonData.graftAbility != null && this.customPokemonData.graftAbility !== -1) {
       return allAbilities[this.customPokemonData.graftAbility];
     }
     if (this.isFusion()) {
       // GRAFTED: a fusion takes the fused Pokemon's ability, grafted or not
-      if (this.fusionCustomPokemonData?.graftAbility != null && this.fusionCustomPokemonData.graftAbility !== -1) {
+      if (
+        !ignoreGrafts
+        && this.fusionCustomPokemonData?.graftAbility != null
+        && this.fusionCustomPokemonData.graftAbility !== -1
+      ) {
         return allAbilities[this.fusionCustomPokemonData.graftAbility];
       }
       if (this.fusionCustomPokemonData?.ability != null && this.fusionCustomPokemonData.ability !== -1) {
