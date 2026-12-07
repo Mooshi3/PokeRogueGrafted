@@ -74,6 +74,25 @@ describe("Grafts - Selection", () => {
     expect(scene.pokeballCounts[PokeballType.GRAFT_BALL]).toBe(0);
   });
 
+  it.each([
+    { wave: 8, partySize: 2 },
+    { wave: 25, partySize: 3 },
+  ])("should get 5 Graft Balls from the rival on wave $wave", async ({ wave, partySize }) => {
+    game.override.startingWave(wave).startingLevel(2000);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    expect(scene.getEnemyParty()).toHaveLength(partySize);
+    expect(scene.pokeballCounts[PokeballType.GRAFT_BALL]).toBe(0);
+
+    for (let i = 1; i < partySize; i++) {
+      game.move.select(MoveId.TACKLE);
+      await game.toNextTurn();
+    }
+    game.move.select(MoveId.TACKLE);
+    await game.phaseInterceptor.to("SelectModifierPhase", false);
+
+    expect(scene.pokeballCounts[PokeballType.GRAFT_BALL]).toBe(5);
+  });
+
   it("should offer pieces of a harvested Pokemon instead of catching it", async () => {
     await game.classicMode.startBattle(SpeciesId.BULBASAUR);
     scene.pokeballCounts[PokeballType.GRAFT_BALL] = 3;

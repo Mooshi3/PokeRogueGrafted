@@ -81,6 +81,8 @@ message box, and steps aside while an ability bar or the arena flyout is on scre
 - A harvest doesn't count as a catch (no Pokédex entry, no starter unlock).
 - A run starts with none. "5x Graft Ball" is a Great-tier reward with the same weight as Great Balls:
   measured at wave 25, it's on about 1 reward screen in 12. **(open)**
+- The rival hands over 5 after each of the first two fights (waves 8 and 25, with the EXP Shares). Without
+  that, about 1 run in 5 saw no Graft Ball in its first 20 waves. Daily Runs have no rival, so they don't get these.
 - Bosses follow the normal ball rule (break their shields first).
 
 ## Graft Splicer
