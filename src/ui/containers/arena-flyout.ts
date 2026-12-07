@@ -471,6 +471,11 @@ export class ArenaFlyout extends Phaser.GameObjects.Container {
 
   // #region Misc
 
+  /** GRAFTED: Whether the flyout is on screen (it fades in while its button is held). */
+  public isShown(): boolean {
+    return this.flyoutParent.alpha > 0;
+  }
+
   /**
    * Animate the flyout to either show or hide the modal.
    * @param visible - Whether the the flyout should be shown

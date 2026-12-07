@@ -67,6 +67,8 @@ export interface DisplaySettings {
   shopOverlayOpacity: number;
   showArenaFlyout: boolean;
   showBgmBar: boolean;
+  /** GRAFTED: Whether an enemy's grafts are listed for a moment when it enters battle */
+  showEnemyGrafts: boolean;
   showMissingRibbons: boolean;
   showMovesetFlyout: boolean;
   showStatsOnLevelUp: boolean;

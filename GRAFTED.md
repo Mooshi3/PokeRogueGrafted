@@ -68,6 +68,11 @@ piece next to the stat it would replace.
 the moves in PokéRogue's own enemy move list. On the summary screen a grafted ability and grafted moves are
 green. A grafted move stops counting once the Pokémon forgets it.
 
+With **Show Enemy Grafts** on (Settings, Display tab; on by default), an enemy's list also appears by itself
+for a couple of seconds when it enters battle. It sits under the enemy info box (under the lower one in a
+double battle, one enemy at a time, titled with the Pokémon's name), wraps into columns rather than reach the
+message box, and steps aside while an ability bar or the arena flyout is on screen.
+
 ## Graft Ball
 
 - A sixth ball in the ball menu. Catch rate 1.5x (same as a Great Ball). **(open)**

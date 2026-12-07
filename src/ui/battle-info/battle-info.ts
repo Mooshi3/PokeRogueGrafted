@@ -610,6 +610,11 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
 
   // #endregion HP Bar Display handling
 
+  /** GRAFTED: Where the info box is drawn on the canvas, for the list of grafts shown under it. */
+  public getBoxBounds(): Phaser.Geom.Rectangle {
+    return this.box.getBounds();
+  }
+
   async updateInfo(pokemon: Pokemon, instant?: boolean): Promise<void> {
     let resolve: (r: void | PromiseLike<void>) => void = () => {};
     const promise = new Promise<void>(r => (resolve = r));

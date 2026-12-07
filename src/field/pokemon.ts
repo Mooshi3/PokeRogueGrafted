@@ -53,6 +53,7 @@ import {
   SpeciesFormChangePostMoveTrigger,
 } from "#data/form-change-triggers";
 import { Gender } from "#data/gender";
+import { hasGrafts } from "#data/graft";
 import type { VariableMoveTypeAttr } from "#data/moves/move";
 import { getNatureStatMultiplier } from "#data/nature";
 import {
@@ -164,6 +165,7 @@ import type { TurnMove } from "#types/turn-move";
 import type { AbstractConstructor } from "#types/type-helpers";
 import { BattleInfo } from "#ui/battle-info";
 import { EnemyBattleInfo } from "#ui/enemy-battle-info";
+import { queueEnemyGraftPopup } from "#ui/enemy-graft-popup";
 import type { PartyOption } from "#ui/party-ui-handler";
 import { PartyUiHandler } from "#ui/party-ui-handler";
 import { PlayerBattleInfo } from "#ui/player-battle-info";
@@ -3387,6 +3389,10 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
       }
       this.battleInfo.setX(this.battleInfo.x + (this.isPlayer() ? 150 : this.isBoss() ? -198 : -150));
       this.battleInfo.setVisible(true);
+      // GRAFTED: optionally list an enemy's grafts as it enters battle
+      if (settings.display.showEnemyGrafts && !this.isPlayer() && hasGrafts(this)) {
+        queueEnemyGraftPopup(this);
+      }
       globalScene.tweens.add({
         targets: this.battleInfo,
         x: this.isPlayer() ? "-=150" : `+=${this.isBoss() ? 246 : 150}`,

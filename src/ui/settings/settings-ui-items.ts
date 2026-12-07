@@ -326,6 +326,12 @@ export const displaySettingUiItems: SettingsUiItem<DisplaySettingsKey>[] = [
     options: useOnOffOptions(),
   },
   {
+    // GRAFTED
+    key: "showEnemyGrafts",
+    label: t("graft:showEnemyGrafts"),
+    options: useOnOffOptions(),
+  },
+  {
     key: "showTimeOfDayWidget",
     label: t("settings:showTimeOfDayWidget"),
     options: useOnOffOptions(),
