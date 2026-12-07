@@ -64,7 +64,8 @@ green, with the total); opened from that party screen with a stat piece, it star
 piece next to the stat it would replace.
 
 **Seeing grafts.** A grafted Pokémon has a green icon next to its name in battle; hovering it lists the grafts
-(ability, types, nature, base stats, moves). An enemy's grafted move reads `???` until it has used it, like
+(ability, types, nature, base stats, moves). A grafted type reads "Psychic type", since "Psychic" alone is
+also a move. An enemy's grafted move reads `???` until it has used it, like
 the moves in PokéRogue's own enemy move list. On the summary screen a grafted ability and grafted moves are
 green. A grafted move stops counting once the Pokémon forgets it.
 

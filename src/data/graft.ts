@@ -359,7 +359,8 @@ export function getGraftSummary(pokemon: Pokemon): string {
   }
   const types = data.graftTypes.filter(type => type != null);
   if (types.length > 0) {
-    lines.push([...new Set(types)].map(type => getTypeName(type)).join("/"));
+    const typeName = [...new Set(types)].map(type => getTypeName(type)).join("/");
+    lines.push(i18next.t("graft:summaryType", { typeName }));
   }
   if (data.graftNature) {
     lines.push(getNatureName(pokemon.getNature()));

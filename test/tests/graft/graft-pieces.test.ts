@@ -199,6 +199,19 @@ describe("Grafts - Pieces", () => {
     expect(getGraftSummary(bulbasaur)).toBe("");
   });
 
+  it("should tell a grafted Psychic type from a grafted Psychic move in the list of grafts", async () => {
+    game.override.moveset([]);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const bulbasaur = game.field.getPlayerPokemon();
+
+    applyGraftPiece({ kind: GraftKind.TYPE, value: PokemonType.PSYCHIC }, bulbasaur, 1);
+    expect(getGraftSummary(bulbasaur)).toBe("Psychic type");
+
+    bulbasaur.setMove(0, MoveId.PSYCHIC);
+    recordGraftMove(bulbasaur, MoveId.PSYCHIC);
+    expect(getGraftSummary(bulbasaur)).toBe("Psychic type\nPsychic");
+  });
+
   it("should hide an enemy's grafted move until it has used it", async () => {
     // A moveset override rewrites the moveset every time it is read, losing the PP used
     game.override.enemyMoveset([]);

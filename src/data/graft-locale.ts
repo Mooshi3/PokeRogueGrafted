@@ -44,6 +44,8 @@ export const graftLocaleEn = {
   typeSlotQuestion: "Replace which type?",
   typeSlotAdd: "Add as second type",
   grafts: "Grafts",
+  // A grafted type in the list of a Pokemon's grafts. "Psychic" alone could also be the move
+  summaryType: "{{typeName}} type",
   showEnemyGrafts: "Show Enemy Grafts",
   // Drawn in the summary titles' pixel font: capitals among ABELOST, digits and spaces only
   baseStats: "BASE",

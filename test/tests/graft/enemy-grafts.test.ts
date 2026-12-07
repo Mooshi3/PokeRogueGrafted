@@ -113,6 +113,23 @@ describe("Grafts - Enemies", () => {
     }
   });
 
+  it("should never graft a type onto a Pokemon that already has it", async () => {
+    // The rival's team of 5 gets the full 6 grafts each here
+    game.override.startingWave(145);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+
+    const party = game.scene.getEnemyParty();
+    expect(party.length).toBeGreaterThan(1);
+    for (const enemy of party) {
+      const { type1, type2 } = enemy.getSpeciesForm(true);
+      for (const graftType of enemy.customPokemonData.graftTypes) {
+        if (graftType != null) {
+          expect([type1, type2]).not.toContain(graftType);
+        }
+      }
+    }
+  });
+
   it("should not graft the final boss", async () => {
     game.override.startingWave(200).startingBiome(BiomeId.END);
     await game.runToFinalBossEncounter([SpeciesId.BULBASAUR], GameModes.CLASSIC);
