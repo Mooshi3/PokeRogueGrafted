@@ -8,7 +8,7 @@ import { MoveId } from "#enums/move-id";
 import { PokeballType } from "#enums/pokeball";
 import { PokemonType } from "#enums/pokemon-type";
 import { SpeciesId } from "#enums/species-id";
-import { PERMANENT_STATS } from "#enums/stat";
+import { PERMANENT_STATS, Stat } from "#enums/stat";
 import { TrainerType } from "#enums/trainer-type";
 import { GameManager } from "#test/framework/game-manager";
 import Phaser from "phaser";
@@ -48,6 +48,20 @@ describe("Grafts - Enemies", () => {
     expect(boss.getMoveset().length).toBeLessThanOrEqual(4);
     // A boss keeps its own ability
     expect(data.graftAbility).toBe(-1);
+  });
+
+  it("should show the graft icon as soon as a Pokemon is grafted", async () => {
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+
+    const enemy = game.field.getEnemyPokemon();
+    // The test double keeps the icon's state on the sprite it wraps
+    const graftIcon = enemy.getBattleInfo()["graftIcon"] as unknown as { phaserSprite: { visible: boolean } };
+    expect(enemy.customPokemonData.hasGrafts()).toBe(false);
+    expect(graftIcon.phaserSprite.visible).toBe(false);
+
+    // Enemy grafts are rolled after the info box is made, so the icon must not wait for the next redraw
+    applyGraftPiece({ kind: GraftKind.STAT, value: 200, stat: Stat.ATK }, enemy);
+    expect(graftIcon.phaserSprite.visible).toBe(true);
   });
 
   it("should graft a late trainer's Pokemon", async () => {

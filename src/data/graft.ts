@@ -263,6 +263,9 @@ export function applyGraftPiece(piece: GraftPiece, pokemon: Pokemon, typeSlot = 
     }
   }
   pokemon.calculateStats();
+  // The info box (graft icon, types, HP) was drawn before the graft: an enemy's is made with the Pokemon,
+  // and grafts are rolled afterwards
+  void pokemon.updateInfo(true);
 }
 
 /**
