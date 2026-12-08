@@ -3,11 +3,12 @@ import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { GREAT_TIER_TM_LEVEL_REQUIREMENT, ULTRA_TIER_TM_LEVEL_REQUIREMENT } from "#balance/moveset-generation";
 import { tmPoolTiers } from "#balance/tm-pool-tiers";
 import { isDailyFinalBoss } from "#data/daily-seed-utils";
-import { allAbilities, allMoves } from "#data/data-lists";
+import { allAbilities, allBiomes, allMoves } from "#data/data-lists";
 import { applyGraftPiece, canGraftPiece, type GraftPiece, getGraftTypeSlots, recordGraftMove } from "#data/graft";
 import type { PokemonSpecies } from "#data/pokemon-species";
 import { AbilityId } from "#enums/ability-id";
 import { BattleType } from "#enums/battle-type";
+import { BiomeId } from "#enums/biome-id";
 import { GraftKind } from "#enums/graft-kind";
 import { ModifierTier } from "#enums/modifier-tier";
 import { MoveCategory } from "#enums/move-category";
@@ -25,8 +26,12 @@ export const MAX_ENEMY_GRAFTS = 6;
 /** How many donors are tried for each graft before giving up on it. */
 const DONOR_ATTEMPTS = 3;
 
-/** Abilities that would only hold an enemy back, or that would leave the player unable to damage it. */
-const UNWANTED_ENEMY_ABILITIES: ReadonlySet<AbilityId> = new Set([
+/**
+ * Abilities that hold a Pokemon back, or that do next to nothing in a PokéRogue battle.
+ * They're never grafted onto an enemy, and a boss whose own ability is one of them trades it for a graft.
+ */
+const WEAK_ABILITIES: ReadonlySet<AbilityId> = new Set([
+  // Hold it back
   AbilityId.TRUANT,
   AbilityId.SLOW_START,
   AbilityId.DEFEATIST,
@@ -34,9 +39,37 @@ const UNWANTED_ENEMY_ABILITIES: ReadonlySet<AbilityId> = new Set([
   AbilityId.STALL,
   AbilityId.WIMP_OUT,
   AbilityId.EMERGENCY_EXIT,
+  AbilityId.RIVALRY,
+  // Next to nothing: out of battle, information only, or only for an ally
   AbilityId.RUN_AWAY,
-  AbilityId.WONDER_GUARD,
+  AbilityId.BALL_FETCH,
+  AbilityId.HONEY_GATHER,
+  AbilityId.PICKUP,
+  AbilityId.ILLUMINATE,
+  AbilityId.ANTICIPATION,
+  AbilityId.FOREWARN,
+  AbilityId.FRISK,
+  AbilityId.KEEN_EYE,
+  AbilityId.BIG_PECKS,
+  AbilityId.TANGLED_FEET,
+  AbilityId.SUCTION_CUPS,
+  AbilityId.TELEPATHY,
+  AbilityId.HEALER,
+  AbilityId.MINUS,
+  AbilityId.PLUS,
+  AbilityId.SYMBIOSIS,
+  AbilityId.RECEIVER,
+  AbilityId.POWER_OF_ALCHEMY,
+  AbilityId.CURIOUS_MEDICINE,
 ]);
+
+/** Abilities never grafted onto an enemy: the weak ones, and those that would leave the player unable to damage it. */
+const UNWANTED_ENEMY_ABILITIES: ReadonlySet<AbilityId> = new Set([...WEAK_ABILITIES, AbilityId.WONDER_GUARD]);
+
+/** From this wave on in Classic (and Challenge runs), donors come from every biome, not just the current one. */
+const CLASSIC_ALL_BIOMES_WAVE = 180;
+/** In Endless, donors come from every biome once the first Eternatus (wave 250) is behind. */
+const ENDLESS_ALL_BIOMES_WAVE = 250;
 
 /** The abilities PokéRogue hands out as passives: its own list of abilities worth having on any Pokemon. */
 let passiveAbilities: Set<AbilityId> | undefined;
@@ -66,10 +99,10 @@ const ENEMY_GRAFT_WEIGHTS = [
  * GRAFTED: Give the enemy party its grafts for the current wave.
  *
  * The count is rolled like enemy held items: one chance per 10 waves, with bosses guaranteed half of them
- * and trainers' Pokemon a quarter. Each graft takes a trait from a Pokemon found in the current biome,
- * and never one that makes the enemy worse: a higher base stat, an attack that beats its weakest one,
- * a type in place of the one it attacks with least (or as a second type),
- * or (bosses aside) an ability PokéRogue rates highly enough to use as a passive.
+ * and trainers' Pokemon a quarter. Each graft takes a trait from a Pokemon found in the current biome
+ * (late in a run, any biome), and never one that makes the enemy worse: a higher base stat,
+ * an attack that beats its weakest one, a type in place of the one it attacks with least (or as a second type),
+ * or an ability PokéRogue rates highly enough to use as a passive (for a boss, only in place of a weak one).
  */
 export function generateEnemyGrafts(): void {
   const { currentBattle, gameMode } = globalScene;
@@ -107,7 +140,7 @@ export function generateEnemyGrafts(): void {
 function rollEnemyGraft(enemy: EnemyPokemon, isBoss: boolean): void {
   const waveIndex = globalScene.currentBattle.waveIndex;
   for (let attempt = 0; attempt < DONOR_ATTEMPTS; attempt++) {
-    const donor = globalScene.arena.randomSpecies(waveIndex, enemy.level, 0, 0, false);
+    const donor = rollDonor(waveIndex, enemy.level);
     const options: { piece: GraftPiece; weight: number }[] = [];
     for (const [kind, weight] of ENEMY_GRAFT_WEIGHTS) {
       const piece = getEnemyPiece(enemy, donor, kind, isBoss);
@@ -128,6 +161,23 @@ function rollEnemyGraft(enemy: EnemyPokemon, isBoss: boolean): void {
     }
     return;
   }
+}
+
+/**
+ * Roll the species a graft is taken from: one from the current biome,
+ * or late in a run (Classic from wave 180, Endless after the first Eternatus) one from any biome.
+ */
+function rollDonor(waveIndex: number, level: number): PokemonSpecies {
+  const { arena, gameMode } = globalScene;
+  const anyBiome = gameMode.isClassic
+    ? waveIndex >= CLASSIC_ALL_BIOMES_WAVE
+    : gameMode.isEndless && waveIndex > ENDLESS_ALL_BIOMES_WAVE;
+  if (!anyBiome) {
+    return arena.randomSpecies(waveIndex, level, 0, 0, false);
+  }
+  // In Classic, the End only hosts the final boss
+  const biomes = [...allBiomes.keys()].filter(biomeId => biomeId !== BiomeId.END || !gameMode.isClassic);
+  return arena.randomSpeciesInBiome(randSeedItem(biomes), waveIndex, level);
 }
 
 /**
@@ -174,8 +224,11 @@ function getEnemyPiece(
       return { kind, value: best.id };
     }
     case GraftKind.ABILITY: {
-      // There's no telling whether a boss's own ability is better, so bosses keep theirs
-      if (isBoss || enemy.customPokemonData.graftAbility !== -1) {
+      if (enemy.customPokemonData.graftAbility !== -1) {
+        return null;
+      }
+      // A boss's own ability may be what it's built around (Delta Stream), so it only trades a weak one
+      if (isBoss && !WEAK_ABILITIES.has(enemy.getAbility(true).id)) {
         return null;
       }
       const abilities = [donor.ability1, donor.ability2].filter(

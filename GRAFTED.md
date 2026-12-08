@@ -104,7 +104,10 @@ message box, and steps aside while an ability bar or the arena flyout is on scre
   grafts and a boss the full 6.
 - Played by Mooshi in Classic to level 130 (2026-12) with a 790-total Cinccino (four stat grafts): the
   difficulty felt about the same as regular PokéRogue, so these numbers stay.
-- Each graft comes from a random Pokémon of the current biome and is never a downgrade:
+- Each graft comes from a random Pokémon of the current biome and is never a downgrade. Late in a run the
+  donor comes from any biome instead (a random biome, then a Pokémon of it as that biome would roll one):
+  in Classic from wave 180 (the End left out, it only holds the final boss), in Endless after the first
+  Eternatus (wave 250). Without it, an Elite Four fought in the Power Plant came out about 70% Electric.
   - Stat (5 in 11): only a base stat higher than the one it has.
   - Move (3 in 11): only an attack that does more for it than its weakest attack, which it replaces. Rated the
     way PokéRogue rates moves for enemy movesets (expected power per turn), times STAB and the base stat it
@@ -112,8 +115,10 @@ message box, and steps aside while an ability bar or the arena flyout is on scre
   - Type (2 in 11, one at most): replaces the type it attacks with least, or becomes the second type of a
     single-type Pokémon. Never replaces the specialty type of a type specialist's Pokémon.
   - Ability (1 in 11, one at most): abilities can't be ranked, so the rule is conservative. Only abilities
-    PokéRogue itself uses as passives (its own list of abilities worth having), and never on a boss or a boss
-    trainer's team, so Ivy's Mega Rayquaza keeps Delta Stream. **(open)**
+    PokéRogue itself uses as passives (its own list of abilities worth having), minus a short list of weak
+    ones (Truant, Defeatist, Rivalry, Pickup, Honey Gather, Frisk, Plus/Minus...). A boss or a boss trainer's
+    Pokémon only takes one in place of a weak ability of its own, so Ivy's Mega Rayquaza keeps Delta Stream.
+    **(open: the weak list)**
 - **Gym Leaders and the Elite Four** field one Pokémon from outside their specialty with the specialty type
   grafted on, plus an attack of that type (a TM move allowed at its level) if it has none. It takes the slot
   that has no set Pokémon (the Elite Four's sixth, a late Gym Leader's first); early Gym Leaders only have

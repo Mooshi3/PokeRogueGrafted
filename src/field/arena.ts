@@ -57,6 +57,9 @@ import { weightedPick } from "#utils/random";
 import { inSpeedOrder } from "#utils/speed-order-generator";
 import type { NonEmptyTuple, Writable } from "type-fest";
 
+/** GRAFTED: Arenas for biomes other than the current one, kept to roll species from (see `randomSpeciesInBiome`). */
+const otherBiomeArenas = new Map<BiomeId, Arena>();
+
 export class Arena {
   public readonly biomeId: BiomeId;
 
@@ -629,6 +632,27 @@ export class Arena {
     }
 
     return species;
+  }
+
+  /**
+   * GRAFTED: Generate a random species the way {@linkcode randomSpecies} does, from another biome's pool.
+   * Late in a run, enemy grafts take their donors from any biome.
+   * @param biomeId - The biome to roll from
+   * @param waveIndex - The current wave number
+   * @param level - The level of the Pokemon the species is for
+   * @returns A Pokemon species.
+   */
+  public randomSpeciesInBiome(biomeId: BiomeId, waveIndex: number, level: number): PokemonSpecies {
+    if (biomeId === this.biomeId) {
+      return this.randomSpecies(waveIndex, level, 0, 0, false);
+    }
+    let arena = otherBiomeArenas.get(biomeId);
+    if (!arena) {
+      arena = new Arena(biomeId);
+      otherBiomeArenas.set(biomeId, arena);
+    }
+    arena.updatePoolsForTimeOfDay();
+    return arena.randomSpecies(waveIndex, level, 0, 0, false);
   }
 
   /**

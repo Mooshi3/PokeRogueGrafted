@@ -1,4 +1,6 @@
+import { getGameMode } from "#app/game-mode";
 import { allAbilities } from "#data/data-lists";
+import { generateEnemyGrafts } from "#data/enemy-grafts";
 import { applyGraftPiece } from "#data/graft";
 import { AbilityAttr } from "#enums/ability-attr";
 import { AbilityId } from "#enums/ability-id";
@@ -12,6 +14,7 @@ import { PokemonType } from "#enums/pokemon-type";
 import { SpeciesId } from "#enums/species-id";
 import { PERMANENT_STATS, Stat } from "#enums/stat";
 import { TrainerType } from "#enums/trainer-type";
+import { PokemonMove } from "#moves/pokemon-move";
 import { GameManager } from "#test/framework/game-manager";
 import Phaser from "phaser";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -127,6 +130,93 @@ describe("Grafts - Enemies", () => {
           expect([type1, type2]).not.toContain(graftType);
         }
       }
+    }
+  });
+
+  /**
+   * Roll the enemy party's grafts again `runs` times, each with different RNG.
+   * @returns The type and the ability grafted onto each Pokemon, for each roll
+   */
+  function rerollEnemyGrafts(runs: number): { type?: PokemonType; ability: AbilityId | -1 }[] {
+    const party = game.scene.getEnemyParty();
+    const movesets = party.map(enemy => enemy.moveset.map(move => move.moveId));
+    const results: { type?: PokemonType; ability: AbilityId | -1 }[] = [];
+    for (let run = 0; run < runs; run++) {
+      party.forEach((enemy, index) => {
+        const data = enemy.customPokemonData;
+        data.graftAbility = -1;
+        data.graftTypes = [];
+        data.graftStats = [];
+        data.graftNature = false;
+        data.graftMoves = [];
+        enemy.moveset = movesets[index].map(moveId => new PokemonMove(moveId));
+      });
+      Phaser.Math.RND.sow([`enemy-grafts-${run}`]);
+      generateEnemyGrafts();
+      for (const enemy of party) {
+        const { graftTypes, graftAbility } = enemy.customPokemonData;
+        results.push({ type: graftTypes.find(type => type != null) ?? undefined, ability: graftAbility });
+      }
+    }
+    return results;
+  }
+
+  /** Get the share of Pokemon grafted with the given type, and how many different types were grafted. */
+  function getTypeSpread(results: { type?: PokemonType }[], type: PokemonType): [share: number, typeCount: number] {
+    const types = results.flatMap(result => (result.type == null ? [] : [result.type]));
+    return [types.filter(t => t === type).length / types.length, new Set(types).size];
+  }
+
+  it("should take grafts from every biome late in a Classic run", async () => {
+    // The Elite Four, in a biome of mostly Electric types
+    game.override.startingWave(182).startingBiome(BiomeId.POWER_PLANT).enemyMoveset([]);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const battle = game.scene.currentBattle;
+
+    battle.waveIndex = 179;
+    const [electricBefore] = getTypeSpread(rerollEnemyGrafts(20), PokemonType.ELECTRIC);
+    expect(electricBefore).toBeGreaterThan(0.5);
+
+    battle.waveIndex = 180;
+    const [electricAfter, typeCount] = getTypeSpread(rerollEnemyGrafts(20), PokemonType.ELECTRIC);
+    expect(electricAfter).toBeLessThan(0.25);
+    expect(typeCount).toBeGreaterThanOrEqual(10);
+  });
+
+  it("should take grafts from every biome in Endless once the first Eternatus is behind", async () => {
+    game.override.startingWave(182).startingBiome(BiomeId.POWER_PLANT).enemyMoveset([]);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    game.scene.gameMode = getGameMode(GameModes.ENDLESS);
+    const battle = game.scene.currentBattle;
+
+    battle.waveIndex = 250;
+    expect(getTypeSpread(rerollEnemyGrafts(20), PokemonType.ELECTRIC)[0]).toBeGreaterThan(0.5);
+    battle.waveIndex = 251;
+    expect(getTypeSpread(rerollEnemyGrafts(20), PokemonType.ELECTRIC)[0]).toBeLessThan(0.25);
+  });
+
+  it("should only replace a boss's own ability if it's a weak one", async () => {
+    game.override.startingWave(182).enemyMoveset([]);
+    await game.classicMode.startBattle(SpeciesId.BULBASAUR);
+    const party = game.scene.getEnemyParty();
+    expect(game.scene.currentBattle.trainer?.config.isBoss).toBe(true);
+
+    // A signature ability stays
+    for (const enemy of party) {
+      enemy.customPokemonData.ability = AbilityId.DELTA_STREAM;
+    }
+    expect(rerollEnemyGrafts(10).every(result => result.ability === -1)).toBe(true);
+
+    // A weak one gets replaced, and never by another weak one
+    for (const enemy of party) {
+      enemy.customPokemonData.ability = AbilityId.RUN_AWAY;
+    }
+    const grafted = rerollEnemyGrafts(10).flatMap(result => (result.ability === -1 ? [] : [result.ability]));
+    expect(grafted.length).toBeGreaterThan(0);
+    for (const ability of grafted) {
+      expect([AbilityId.RUN_AWAY, AbilityId.PICKUP, AbilityId.HONEY_GATHER, AbilityId.BALL_FETCH]).not.toContain(
+        ability,
+      );
     }
   });
 
